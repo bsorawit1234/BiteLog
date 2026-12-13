@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import {
   createFood,
+  deleteFood,
   type FoodRow,
   listFoods,
   searchFoods,
@@ -11,6 +12,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import {
   getNutritionSettings,
   getTargetProfiles,
+  patchSettings,
   updateNutritionSettings,
   updateTargetProfile,
 } from "@/lib/targets/repository";
@@ -530,6 +532,245 @@ describe.runIf(Boolean(url && apiKey))(
         quantity: { amount: 1, unit: "piece" },
       });
       expect(piece.ok).toBe(false);
+    });
+
+    test("unit conversion snapshots survive serving -> g -> serving round-trip and later catalog edits", async () => {
+      const date = shiftDate(today, -10);
+      await setDayType(alice.client, alice.userId, date, "training");
+      // Log 1 serving (150 g) -> 195 kcal with grams_per_serving=150 snapshotted.
+      const added = await addEntry(alice.client, alice.userId, {
+        kind: "food",
+        date,
+        mealCategory: "Lunch",
+        foodId: rice.id,
+        quantity: { amount: 1, unit: "serving" },
+      });
+      expect(added.ok).toBe(true);
+      if (!added.ok) return;
+      expect(added.data.grams_per_serving).toBe(150);
+      expect(added.data.entry_kind).toBe("food");
+      expect(added.data.kcal_total).toBeCloseTo(195);
+
+      // Mutate the live catalog to 200 g/serving and 150 kcal/100 g.
+      const catalogEdit = await updateFood(
+        alice.client,
+        alice.userId,
+        rice.id,
+        {
+          ...riceBasis,
+          gramsPerServing: 200,
+          nutrients: { kcal: 150, proteinG: 2.5, carbsG: 28.5, fatG: 0.5 },
+        },
+      );
+      expect(catalogEdit.ok).toBe(true);
+
+      // Round-trip: serving -> 100 g -> 2 serving. Stored snapshot (150 g/serving, 130 kcal/100 g) must hold.
+      const inGrams = await editEntry(
+        alice.client,
+        alice.userId,
+        added.data.id,
+        {
+          kind: "quantity",
+          quantity: { amount: 100, unit: "g" },
+        },
+      );
+      expect(inGrams.ok).toBe(true);
+      if (!inGrams.ok) return;
+      expect(inGrams.data.kcal_total).toBeCloseTo(130);
+      expect(inGrams.data.grams_per_serving).toBe(150);
+
+      const backToServing = await editEntry(
+        alice.client,
+        alice.userId,
+        added.data.id,
+        {
+          kind: "quantity",
+          quantity: { amount: 2, unit: "serving" },
+        },
+      );
+      expect(backToServing.ok).toBe(true);
+      if (!backToServing.ok) return;
+      expect(backToServing.data.kcal_total).toBeCloseTo(390);
+      expect(backToServing.data.grams_per_serving).toBe(150);
+
+      await updateFood(alice.client, alice.userId, rice.id, riceBasis);
+    });
+
+    test("deleting a referenced food clears only food_id and preserves history and quantity edits", async () => {
+      const date = shiftDate(today, -11);
+      await setDayType(alice.client, alice.userId, date, "rest");
+
+      const disposable = await createFood(alice.client, alice.userId, {
+        name: "Disposable chicken breast",
+        weightState: "cooked",
+        basis: { amount: 100, unit: "g" },
+        nutrients: { kcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6 },
+        gramsPerServing: 120,
+        source: "Test fixture",
+      });
+      expect(disposable.ok).toBe(true);
+      if (!disposable.ok) return;
+
+      const logged = await addEntry(alice.client, alice.userId, {
+        kind: "food",
+        date,
+        mealCategory: "Dinner",
+        foodId: disposable.data.id,
+        quantity: { amount: 1, unit: "serving" },
+      });
+      expect(logged.ok).toBe(true);
+      if (!logged.ok) return;
+      expect(logged.data.kcal_total).toBeCloseTo(198);
+
+      const deleted = await deleteFood(
+        alice.client,
+        alice.userId,
+        disposable.data.id,
+      );
+      expect(deleted.ok).toBe(true);
+
+      // Historical row and totals survive with food_id = null and entry_kind = 'food'.
+      const day = await getDay(alice.client, alice.userId, date);
+      const preserved = day.entries.find((e) => e.id === logged.data.id);
+      expect(preserved).toBeDefined();
+      expect(preserved?.food_id).toBeNull();
+      expect(preserved?.entry_kind).toBe("food");
+      expect(preserved?.grams_per_serving).toBe(120);
+      expect(preserved?.kcal_total).toBeCloseTo(198);
+      expect(day.consumed.kcal).toBeCloseTo(198);
+
+      // Quantity and unit editing still works against the saved snapshot after deletion.
+      const rescaled = await editEntry(
+        alice.client,
+        alice.userId,
+        logged.data.id,
+        {
+          kind: "quantity",
+          quantity: { amount: 200, unit: "g" },
+        },
+      );
+      expect(rescaled.ok).toBe(true);
+      if (!rescaled.ok) return;
+      expect(rescaled.data.kcal_total).toBeCloseTo(330);
+      expect(rescaled.data.food_id).toBeNull();
+      expect(rescaled.data.entry_kind).toBe("food");
+
+      const backToServing = await editEntry(
+        alice.client,
+        alice.userId,
+        logged.data.id,
+        {
+          kind: "quantity",
+          quantity: { amount: 2, unit: "serving" },
+        },
+      );
+      expect(backToServing.ok).toBe(true);
+      if (backToServing.ok) {
+        expect(backToServing.data.kcal_total).toBeCloseTo(396);
+      }
+    });
+
+    test("atomic settings patch validates and rolls back rejected patches and preserves concurrent disjoint edits", async () => {
+      const profilesBefore = await getTargetProfiles(
+        alice.client,
+        alice.userId,
+      );
+      const settingsBefore = await getNutritionSettings(
+        alice.client,
+        alice.userId,
+      );
+
+      // Client-side + repository validation rejects fractional baselineSteps before writing.
+      const rejected = await patchSettings(alice.client, {
+        training: { kcal: 2450 },
+        rest: { kcal: 1950 },
+        settings: { baselineSteps: 4000.5 },
+      });
+      expect(rejected.ok).toBe(false);
+
+      // Direct RPC call with invalid field also rolls back training/rest atomically in Postgres.
+      const rpcRejected = await alice.client.rpc("patch_user_settings", {
+        p_training: { kcal: 2450 },
+        p_rest: { kcal: 1950 },
+        p_settings: { baselineSteps: 4000.5 },
+      });
+      expect(rpcRejected.error).not.toBeNull();
+
+      const profilesAfterReject = await getTargetProfiles(
+        alice.client,
+        alice.userId,
+      );
+      const settingsAfterReject = await getNutritionSettings(
+        alice.client,
+        alice.userId,
+      );
+      expect(profilesAfterReject.training.kcal_target).toBe(
+        profilesBefore.training.kcal_target,
+      );
+      expect(profilesAfterReject.rest.kcal_target).toBe(
+        profilesBefore.rest.kcal_target,
+      );
+      expect(settingsAfterReject.baseline_steps).toBe(
+        settingsBefore.baseline_steps,
+      );
+
+      // Stale / concurrent disjoint patches preserve each other's changes.
+      const tabA = await patchSettings(alice.client, {
+        rest: { kcal: 1980 },
+      });
+      expect(tabA.ok).toBe(true);
+
+      const tabB = await patchSettings(alice.client, {
+        training: { kcal: 2310 },
+        rest: { proteinG: 162 },
+        settings: { baselineSteps: 5200 },
+      });
+      expect(tabB.ok).toBe(true);
+      if (!tabB.ok) return;
+      expect(tabB.data.training.kcal_target).toBe(2310);
+      expect(tabB.data.rest.kcal_target).toBe(1980);
+      expect(tabB.data.rest.protein_target_g).toBe(162);
+      expect(tabB.data.settings.baseline_steps).toBe(5200);
+      expect(tabB.data.settings.estimated_bmr_kcal).toBe(
+        settingsBefore.estimated_bmr_kcal,
+      );
+
+      // Bob's patch is scoped to Bob and never touches Alice.
+      const bobPatch = await patchSettings(bob.client, {
+        training: { kcal: 2600 },
+      });
+      expect(bobPatch.ok).toBe(true);
+      const aliceStill = await getTargetProfiles(alice.client, alice.userId);
+      expect(aliceStill.training.kcal_target).toBe(2310);
+
+      // Restore Alice's values.
+      await patchSettings(alice.client, {
+        training: { kcal: profilesBefore.training.kcal_target },
+        rest: {
+          kcal: profilesBefore.rest.kcal_target,
+          proteinG: profilesBefore.rest.protein_target_g,
+        },
+        settings: { baselineSteps: settingsBefore.baseline_steps },
+      });
+    });
+
+    test("unset days have no diary_days row and incomplete target snapshots are rejected", async () => {
+      const unsetDate = shiftDate(today, -12);
+      const { data: unsetRow } = await alice.client
+        .from("diary_days")
+        .select("*")
+        .eq("owner_id", alice.userId)
+        .eq("day", unsetDate)
+        .maybeSingle();
+      expect(unsetRow).toBeNull();
+
+      // Raw insert missing target snapshot columns must fail with NOT NULL (23502).
+      const { error } = await alice.client.from("diary_days").insert({
+        owner_id: alice.userId,
+        day: unsetDate,
+      } as unknown as Database["public"]["Tables"]["diary_days"]["Insert"]);
+      expect(error).not.toBeNull();
+      expect(error?.code).toBe("23502");
     });
   },
 );

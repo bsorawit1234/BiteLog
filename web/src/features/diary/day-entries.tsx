@@ -131,7 +131,7 @@ export function DayEntries({
         : mode.type === "manual"
           ? "Enter food manually"
           : mode.type === "edit"
-            ? mode.entry.food_id
+            ? mode.entry.entry_kind === "food"
               ? "Edit entry"
               : "Edit manual entry"
             : "Log food";
@@ -309,6 +309,7 @@ function EditEntry({
   date: string;
   onDone: (message: string, removed?: boolean) => void;
 }) {
+  const [replaceNutrition, setReplaceNutrition] = useState(false);
   const remove = () => deleteEntryAction(entry.id);
   const units = useMemo(() => editableUnits(entry), [entry]);
   const compute = useCallback(
@@ -316,9 +317,10 @@ function EditEntry({
       rescaleEntry(entry, { amount, unit }),
     [entry],
   );
+  const isManual = entry.entry_kind === "manual";
 
-  if (!entry.food_id) {
-    // Manual one-off: the typed values are the basis, so editing replaces them.
+  if (isManual && replaceNutrition) {
+    // Explicit nutritional edit: replacing values replaces the stored basis.
     return (
       <ManualEntryForm
         date={date}
@@ -333,7 +335,7 @@ function EditEntry({
           fatG: String(entry.fat_g_total),
           meal: entry.meal_category,
         }}
-        onRemove={remove}
+        onBack={() => setReplaceNutrition(false)}
         onDone={onDone}
         onSubmit={(values) =>
           editEntryAction(entry.id, {
@@ -387,6 +389,17 @@ function EditEntry({
           })
         }
       />
+      {isManual ? (
+        <div className="sheet-actions">
+          <button
+            type="button"
+            className="btn quiet"
+            onClick={() => setReplaceNutrition(true)}
+          >
+            Edit nutrition values
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }

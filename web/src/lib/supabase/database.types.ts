@@ -11,43 +11,43 @@ export type Database = {
     Tables: {
       diary_days: {
         Row: {
-          carbs_target_g: number | null;
+          carbs_target_g: number;
           created_at: string;
           day: string;
-          day_type: Database["public"]["Enums"]["day_type"] | null;
-          fat_target_g: number | null;
-          kcal_target: number | null;
+          day_type: Database["public"]["Enums"]["day_type"];
+          fat_target_g: number;
+          kcal_target: number;
           owner_id: string;
-          protein_target_g: number | null;
-          reference_tdee_kcal: number | null;
-          target_snapshot_at: string | null;
+          protein_target_g: number;
+          reference_tdee_kcal: number;
+          target_snapshot_at: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
-          carbs_target_g?: number | null;
+          carbs_target_g: number;
           created_at?: string;
           day: string;
-          day_type?: Database["public"]["Enums"]["day_type"] | null;
-          fat_target_g?: number | null;
-          kcal_target?: number | null;
+          day_type: Database["public"]["Enums"]["day_type"];
+          fat_target_g: number;
+          kcal_target: number;
           owner_id: string;
-          protein_target_g?: number | null;
-          reference_tdee_kcal?: number | null;
-          target_snapshot_at?: string | null;
+          protein_target_g: number;
+          reference_tdee_kcal: number;
+          target_snapshot_at: string;
           updated_at?: string;
         };
         Update: {
-          carbs_target_g?: number | null;
+          carbs_target_g?: number;
           created_at?: string;
           day?: string;
-          day_type?: Database["public"]["Enums"]["day_type"] | null;
-          fat_target_g?: number | null;
-          kcal_target?: number | null;
+          day_type?: Database["public"]["Enums"]["day_type"];
+          fat_target_g?: number;
+          kcal_target?: number;
           owner_id?: string;
-          protein_target_g?: number | null;
-          reference_tdee_kcal?: number | null;
-          target_snapshot_at?: string | null;
+          protein_target_g?: number;
+          reference_tdee_kcal?: number;
+          target_snapshot_at?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -61,9 +61,12 @@ export type Database = {
           carbs_g_total: number;
           created_at: string;
           day: string;
+          entry_kind: Database["public"]["Enums"]["entry_origin"];
           fat_g_per_basis: number;
           fat_g_total: number;
           food_id: string | null;
+          grams_per_piece: number | null;
+          grams_per_serving: number | null;
           id: string;
           kcal_per_basis: number;
           kcal_total: number;
@@ -87,9 +90,12 @@ export type Database = {
           carbs_g_total: number;
           created_at?: string;
           day: string;
+          entry_kind?: Database["public"]["Enums"]["entry_origin"];
           fat_g_per_basis: number;
           fat_g_total: number;
           food_id?: string | null;
+          grams_per_piece?: number | null;
+          grams_per_serving?: number | null;
           id?: string;
           kcal_per_basis: number;
           kcal_total: number;
@@ -112,9 +118,12 @@ export type Database = {
           carbs_g_total?: number;
           created_at?: string;
           day?: string;
+          entry_kind?: Database["public"]["Enums"]["entry_origin"];
           fat_g_per_basis?: number;
           fat_g_total?: number;
           food_id?: string | null;
+          grams_per_piece?: number | null;
+          grams_per_serving?: number | null;
           id?: string;
           kcal_per_basis?: number;
           kcal_total?: number;
@@ -271,10 +280,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      patch_user_settings: {
+        Args: { p_rest?: Json; p_settings?: Json; p_training?: Json };
+        Returns: Json;
+      };
     };
     Enums: {
       day_type: "training" | "rest";
+      entry_origin: "food" | "manual";
       meal_category: "Breakfast" | "Lunch" | "Dinner" | "Snack";
       quantity_unit: "g" | "piece" | "serving";
       weight_state: "raw" | "cooked" | "not-applicable";
@@ -409,6 +422,7 @@ export const Constants = {
   public: {
     Enums: {
       day_type: ["training", "rest"],
+      entry_origin: ["food", "manual"],
       meal_category: ["Breakfast", "Lunch", "Dinner", "Snack"],
       quantity_unit: ["g", "piece", "serving"],
       weight_state: ["raw", "cooked", "not-applicable"],

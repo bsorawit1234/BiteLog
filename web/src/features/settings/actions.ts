@@ -3,28 +3,43 @@
 import { refresh } from "next/cache";
 import { getCurrentUser } from "@/lib/supabase/server";
 import {
-  type SettingsPatch,
-  type TargetProfilePatch,
-  updateNutritionSettings,
-  updateTargetProfile,
+  patchSettings,
+  profileToTargets,
+  type SettingsBundlePatch,
 } from "@/lib/targets/repository";
+
+export type SettingsSnapshot = {
+  training: {
+    kcal: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    referenceTdeeKcal: number;
+  };
+  rest: {
+    kcal: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    referenceTdeeKcal: number;
+  };
+  estimatedBmrKcal: number;
+  baselineSteps: number;
+};
 
 export type SettingsActionResult = {
   ok: boolean;
   error?: string;
   message?: string;
+  data?: SettingsSnapshot;
 };
 
-export type SettingsInput = {
-  training: TargetProfilePatch;
-  rest: TargetProfilePatch;
-  settings: SettingsPatch;
-};
+export type SettingsInput = SettingsBundlePatch;
 
 /**
- * Saves both target profiles and the reference settings. Only submitted
- * fields are written, so calorie and macro targets stay independent. Existing
- * diary-day snapshots are untouched until a day type is (re)selected.
+ * Atomically patches only the submitted target/reference fields for the
+ * current user in a single database transaction. Existing diary-day snapshots
+ * are untouched until a day type is applied or reapplied.
  */
 export async function saveSettingsAction(
   input: SettingsInput,
@@ -33,21 +48,17 @@ export async function saveSettingsAction(
   if (!user) {
     return { ok: false, error: "Your session expired. Please sign in again." };
   }
-  for (const dayType of ["training", "rest"] as const) {
-    const result = await updateTargetProfile(
-      user.supabase,
-      user.userId,
-      dayType,
-      input[dayType],
-    );
-    if (!result.ok) return { ok: false, error: result.error };
-  }
-  const result = await updateNutritionSettings(
-    user.supabase,
-    user.userId,
-    input.settings,
-  );
+  const result = await patchSettings(user.supabase, input);
   if (!result.ok) return { ok: false, error: result.error };
   refresh();
-  return { ok: true, message: "Settings saved" };
+  return {
+    ok: true,
+    message: "Settings saved",
+    data: {
+      training: profileToTargets(result.data.training),
+      rest: profileToTargets(result.data.rest),
+      estimatedBmrKcal: result.data.settings.estimated_bmr_kcal,
+      baselineSteps: result.data.settings.baseline_steps,
+    },
+  };
 }

@@ -7,7 +7,7 @@ import { Icon } from "./icon";
  * Dialog-based sheet matching the prototype: centered dialog on desktop,
  * bottom sheet with a grab handle on phones. Dismissible via the close
  * button and Escape; focus moves to the title on open and returns to the
- * trigger on close.
+ * trigger on close. Unmounting while open releases the body scroll lock.
  */
 
 export function Sheet({
@@ -24,6 +24,7 @@ export function Sheet({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const lockedRef = useRef(false);
   const titleId = useId();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -35,6 +36,7 @@ export function Sheet({
       openerRef.current = document.activeElement as HTMLElement | null;
       dialog.showModal();
       document.body.classList.add("sheet-open");
+      lockedRef.current = true;
       titleRef.current?.focus({ preventScroll: true });
       dialog.scrollTop = 0;
     } else if (!open && dialog.open) {
@@ -42,8 +44,24 @@ export function Sheet({
     }
   }, [open]);
 
+  // Navigating away via a Link inside the sheet unmounts without firing the
+  // native dialog close event; always release the body scroll lock on unmount.
+  useEffect(() => {
+    return () => {
+      if (lockedRef.current) {
+        document.body.classList.remove("sheet-open");
+        lockedRef.current = false;
+      }
+    };
+  }, []);
+
   const handleClose = useCallback(() => {
-    document.body.classList.remove("sheet-open");
+    if (lockedRef.current) {
+      document.body.classList.remove("sheet-open");
+      lockedRef.current = false;
+    } else {
+      document.body.classList.remove("sheet-open");
+    }
     closeRef.current();
     const opener = openerRef.current;
     openerRef.current = null;

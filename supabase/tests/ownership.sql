@@ -18,7 +18,7 @@ create extension if not exists pgcrypto with schema extensions;
 -- pgTAP lives in the extensions schema; temp objects stay implicitly first.
 set local search_path = public, extensions;
 
-select plan(18);
+select plan(28);
 
 -- Two disposable test users.
 create temp table bitelog_users on commit drop as
@@ -111,18 +111,18 @@ select is(
 
 -- Alice builds a food, two days and an entry, and captures IDs for the
 -- cross-owner tests (Bob cannot read them through RLS later).
-insert into public.foods (owner_id, name, weight_state, basis_amount, basis_unit, kcal_per_basis, protein_g_per_basis, carbs_g_per_basis, fat_g_per_basis, source)
-  values (auth.uid(), 'Cooked white rice', 'cooked', 100, 'g', 130, 2.5, 28.5, 0.5, 'Test fixture');
+insert into public.foods (owner_id, name, weight_state, basis_amount, basis_unit, grams_per_serving, kcal_per_basis, protein_g_per_basis, carbs_g_per_basis, fat_g_per_basis, source)
+  values (auth.uid(), 'Cooked white rice', 'cooked', 100, 'g', 150, 130, 2.5, 28.5, 0.5, 'Test fixture');
 
 insert into public.diary_days (owner_id, day, day_type, kcal_target, protein_target_g, carbs_target_g, fat_target_g, reference_tdee_kcal, target_snapshot_at)
   values (auth.uid(), '2026-12-13', 'training', 2250, 153, 287, 53, 2250, now()),
     (auth.uid(), '2026-12-20', 'rest', 2049, 153, 240, 53, 2049, now());
 
-insert into public.diary_entries (owner_id, day, meal_category, food_id, name, weight_state, basis_amount, basis_unit, kcal_per_basis, protein_g_per_basis, carbs_g_per_basis, fat_g_per_basis, source, quantity_amount, quantity_unit, kcal_total, protein_g_total, carbs_g_total, fat_g_total)
-  values (auth.uid(), '2026-12-13', 'Lunch', (
+insert into public.diary_entries (owner_id, day, meal_category, entry_kind, food_id, name, weight_state, basis_amount, basis_unit, grams_per_serving, kcal_per_basis, protein_g_per_basis, carbs_g_per_basis, fat_g_per_basis, source, quantity_amount, quantity_unit, kcal_total, protein_g_total, carbs_g_total, fat_g_total)
+  values (auth.uid(), '2026-12-13', 'Lunch', 'food', (
       select id
       from public.foods
-      where name = 'Cooked white rice'), 'Cooked white rice', 'cooked', 100, 'g', 130, 2.5, 28.5, 0.5, 'Test fixture', 200, 'g', 260, 5, 57, 1);
+      where name = 'Cooked white rice'), 'Cooked white rice', 'cooked', 100, 'g', 150, 130, 2.5, 28.5, 0.5, 'Test fixture', 200, 'g', 260, 5, 57, 1);
 
 create temp table bitelog_test_ids on commit drop as
 select
@@ -149,6 +149,13 @@ select is(
   (select count(*) from public.foods),
   0::bigint,
   'an unauthenticated session cannot read foods'
+);
+
+select throws_ok(
+  $fmt$ select public.patch_user_settings('{"kcal": 2100}'::jsonb, '{}'::jsonb, '{}'::jsonb) $fmt$,
+  '42501',
+  NULL,
+  'an unauthenticated session cannot invoke patch_user_settings'
 );
 
 -- Owner B cannot read or mutate owner A's rows.
@@ -197,7 +204,8 @@ select is(
 
 select throws_ok(
   format(
-    $fmt$ insert into public.diary_days (owner_id, day) values (%L, '2026-12-21') $fmt$,
+    $fmt$ insert into public.diary_days (owner_id, day, day_type, kcal_target, protein_target_g, carbs_target_g, fat_target_g, reference_tdee_kcal, target_snapshot_at)
+          values (%L, '2026-12-21', 'rest', 2049, 153, 240, 53, 2049, now()) $fmt$,
     (select alice_uid from bitelog_test_ids)
   ),
   '42501',
@@ -212,8 +220,8 @@ insert into public.diary_days (owner_id, day, day_type, kcal_target, protein_tar
 
 select throws_ok(
   format(
-    $fmt$ insert into public.diary_entries (owner_id, day, meal_category, food_id, name, basis_amount, basis_unit, kcal_per_basis, protein_g_per_basis, carbs_g_per_basis, fat_g_per_basis, source, quantity_amount, quantity_unit, kcal_total, protein_g_total, carbs_g_total, fat_g_total)
-          values (auth.uid(), '2026-12-13', 'Lunch', %L, 'Rice', 100, 'g', 130, 2.5, 28.5, 0.5, 'Test', 200, 'g', 260, 5, 57, 1) $fmt$,
+    $fmt$ insert into public.diary_entries (owner_id, day, meal_category, entry_kind, food_id, name, basis_amount, basis_unit, kcal_per_basis, protein_g_per_basis, carbs_g_per_basis, fat_g_per_basis, source, quantity_amount, quantity_unit, kcal_total, protein_g_total, carbs_g_total, fat_g_total)
+          values (auth.uid(), '2026-12-13', 'Lunch', 'food', %L, 'Rice', 100, 'g', 130, 2.5, 28.5, 0.5, 'Test', 200, 'g', 260, 5, 57, 1) $fmt$,
     (select alice_food_id from bitelog_test_ids)
   ),
   '23503',
@@ -260,6 +268,89 @@ select throws_ok(
   '22P02',
   NULL,
   'units outside the allowed enum are rejected'
+);
+
+-- Persisted diary_days require a complete target snapshot.
+select throws_ok(
+  $fmt$ insert into public.diary_days (owner_id, day) values (auth.uid(), '2026-12-26') $fmt$,
+  '23502',
+  NULL,
+  'diary_days rejects null day_type and missing target snapshot'
+);
+
+select throws_ok(
+  $fmt$ insert into public.diary_days (owner_id, day, day_type, kcal_target, protein_target_g, carbs_target_g, fat_target_g, reference_tdee_kcal, target_snapshot_at)
+        values (auth.uid(), '2026-12-27', 'rest', 2049, null, 240, 53, 2049, now()) $fmt$,
+  '23502',
+  NULL,
+  'diary_days rejects partial target snapshot with null macro target'
+);
+
+-- Entry origin & conversion snapshot constraints.
+insert into public.foods (owner_id, name, weight_state, basis_amount, basis_unit, kcal_per_basis, protein_g_per_basis, carbs_g_per_basis, fat_g_per_basis, source)
+  values (auth.uid(), 'Bob oats', 'raw', 100, 'g', 370, 13, 66, 7, 'Test');
+
+select throws_ok(
+  $fmt$ insert into public.diary_entries (owner_id, day, meal_category, entry_kind, food_id, name, basis_amount, basis_unit, kcal_per_basis, protein_g_per_basis, carbs_g_per_basis, fat_g_per_basis, source, quantity_amount, quantity_unit, kcal_total, protein_g_total, carbs_g_total, fat_g_total)
+        values (auth.uid(), '2026-12-13', 'Breakfast', 'manual', (select id from public.foods where name = 'Bob oats'), 'Bob oats', 100, 'g', 370, 13, 66, 7, 'Test', 50, 'g', 185, 6.5, 33, 3.5) $fmt$,
+  '23514',
+  NULL,
+  'entry with food_id cannot be marked manual'
+);
+
+select throws_ok(
+  $fmt$ insert into public.diary_entries (owner_id, day, meal_category, name, basis_amount, basis_unit, grams_per_serving, kcal_per_basis, protein_g_per_basis, carbs_g_per_basis, fat_g_per_basis, source, quantity_amount, quantity_unit, kcal_total, protein_g_total, carbs_g_total, fat_g_total)
+        values (auth.uid(), '2026-12-13', 'Breakfast', 'Manual', 100, 'g', 0, 100, 10, 10, 2, 'Test', 100, 'g', 100, 10, 10, 2) $fmt$,
+  '23514',
+  NULL,
+  'entry grams_per_serving must be positive when present'
+);
+
+-- Atomic settings patch RPC: validation rollback, disjoint patches, and owner scoping.
+select throws_ok(
+  $fmt$ select public.patch_user_settings('{"kcal": 2400}'::jsonb, '{"kcal": 1900}'::jsonb, '{"baselineSteps": 4000.5}'::jsonb) $fmt$,
+  '22023',
+  NULL,
+  'patch_user_settings rejects fractional baselineSteps before writing'
+);
+
+select is(
+  (select kcal_target from public.target_profiles where day_type = 'training'),
+  2250::numeric,
+  'rejected patch_user_settings leaves training profile unchanged'
+);
+
+select public.patch_user_settings('{"kcal": 2350}'::jsonb, '{}'::jsonb, '{}'::jsonb);
+select public.patch_user_settings('{}'::jsonb, '{"kcal": 1950}'::jsonb, '{"baselineSteps": 5500}'::jsonb);
+
+select is(
+  (select row(t.kcal_target, r.kcal_target, s.baseline_steps, r.protein_target_g)::text
+   from public.target_profiles t
+   join public.target_profiles r on r.owner_id = t.owner_id and r.day_type = 'rest'
+   join public.nutrition_settings s on s.owner_id = t.owner_id
+   where t.day_type = 'training'),
+  row(2350::numeric, 1950::numeric, 5500, 153::numeric)::text,
+  'disjoint patch_user_settings calls preserve earlier changes and untouched columns'
+);
+
+-- Switch back to Alice: verify Bob's settings patch never touched Alice's profiles,
+-- and verify deleting a referenced food nulls only food_id while preserving history.
+select pg_temp.authenticate_as('alice@bitelog.test');
+
+select is(
+  (select kcal_target from public.target_profiles where day_type = 'training'),
+  2250::numeric,
+  'patch_user_settings is scoped to the calling owner'
+);
+
+delete from public.foods where name = 'Cooked white rice';
+
+select is(
+  (select row(food_id is null, owner_id = auth.uid(), entry_kind, grams_per_serving, kcal_total)::text
+   from public.diary_entries
+   where day = '2026-12-13' and name = 'Cooked white rice'),
+  row(true, true, 'food'::public.entry_origin, 150::numeric, 260::numeric)::text,
+  'deleting a referenced food clears only food_id and preserves historical entry snapshot'
 );
 
 select *

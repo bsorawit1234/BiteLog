@@ -127,17 +127,7 @@ function entryNutrients(entry: EntryRow): Nutrients {
   };
 }
 
-function dayTargets(row: DayRow): DayTargets | null {
-  if (
-    row.day_type === null ||
-    row.kcal_target === null ||
-    row.protein_target_g === null ||
-    row.carbs_target_g === null ||
-    row.fat_target_g === null ||
-    row.reference_tdee_kcal === null
-  ) {
-    return null;
-  }
+function dayTargets(row: DayRow): DayTargets {
   return {
     kcal: row.kcal_target,
     proteinG: row.protein_target_g,
@@ -274,7 +264,7 @@ async function ensureDayReady(
     .eq("day", date)
     .maybeSingle();
   if (error) return { ok: false, error: error.message };
-  if (!data || data.day_type === null) {
+  if (!data) {
     return {
       ok: false,
       error: "Choose a day type (training or rest) before logging food.",
@@ -372,12 +362,15 @@ function buildFromFood(
     ok: true,
     data: {
       meal_category: mealCategory,
+      entry_kind: "food",
       food_id: foodRow.id,
       name: foodRow.name,
       brand: foodRow.brand,
       weight_state: foodRow.weight_state,
       basis_amount: foodRow.basis_amount,
       basis_unit: foodRow.basis_unit,
+      grams_per_serving: foodRow.grams_per_serving,
+      grams_per_piece: foodRow.grams_per_piece,
       kcal_per_basis: foodRow.kcal_per_basis,
       protein_g_per_basis: foodRow.protein_g_per_basis,
       carbs_g_per_basis: foodRow.carbs_g_per_basis,
@@ -417,12 +410,15 @@ function buildFromManual(
     ok: true,
     data: {
       meal_category: mealCategory,
+      entry_kind: "manual",
       food_id: null,
       name: manual.name,
       brand: manual.brand,
       weight_state: manual.weightState ?? null,
       basis_amount: manual.basis.amount,
       basis_unit: manual.basis.unit,
+      grams_per_serving: null,
+      grams_per_piece: null,
       kcal_per_basis: manual.nutrients.kcal,
       protein_g_per_basis: manual.nutrients.proteinG,
       carbs_g_per_basis: manual.nutrients.carbsG,

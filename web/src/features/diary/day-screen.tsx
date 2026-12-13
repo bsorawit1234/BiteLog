@@ -1,7 +1,9 @@
 import { isValidDateKey, todayInBangkok } from "@/lib/diary/date";
 import { getDay } from "@/lib/diary/repository";
 import { listFoods } from "@/lib/foods/repository";
+import type { DayTargets } from "@/lib/nutrition/types";
 import { requireUser } from "@/lib/supabase/server";
+import { getTargetProfiles, profileToTargets } from "@/lib/targets/repository";
 import { DayEntries } from "./day-entries";
 import { DayHeader } from "./day-header";
 import { DayOverview } from "./day-overview";
@@ -10,6 +12,16 @@ import { DayOverview } from "./day-overview";
 export function resolveDate(raw: string | string[] | undefined, today: string) {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return value && isValidDateKey(value) ? value : today;
+}
+
+function targetsEqual(a: DayTargets, b: DayTargets): boolean {
+  return (
+    a.kcal === b.kcal &&
+    a.proteinG === b.proteinG &&
+    a.carbsG === b.carbsG &&
+    a.fatG === b.fatG &&
+    a.referenceTdeeKcal === b.referenceTdeeKcal
+  );
 }
 
 /**
@@ -30,10 +42,16 @@ export async function DayScreen({
   const { supabase, userId } = await requireUser();
   const today = todayInBangkok();
   const date = resolveDate((await searchParams).date, today);
-  const [day, foods] = await Promise.all([
+  const [day, foods, profiles] = await Promise.all([
     getDay(supabase, userId, date),
     listFoods(supabase, userId),
+    getTargetProfiles(supabase, userId),
   ]);
+
+  const targetsOutdated =
+    day.dayType !== null &&
+    day.targets !== null &&
+    !targetsEqual(day.targets, profileToTargets(profiles[day.dayType]));
 
   return (
     <>
@@ -43,6 +61,7 @@ export async function DayScreen({
         date={date}
         today={today}
         dayType={day.dayType}
+        targetsOutdated={targetsOutdated}
       />
       <DayOverview day={day} />
       <DayEntries

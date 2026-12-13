@@ -9,6 +9,8 @@ import type { Nutrients, Quantity, QuantityUnit } from "@/lib/nutrition/types";
 export type EntrySnapshot = {
   basis_amount: number;
   basis_unit: QuantityUnit;
+  grams_per_serving?: number | null;
+  grams_per_piece?: number | null;
   kcal_per_basis: number;
   protein_g_per_basis: number;
   carbs_g_per_basis: number;
@@ -20,6 +22,8 @@ export type EntrySnapshot = {
   carbs_g_total: number;
   fat_g_total: number;
 };
+
+const ALL_UNITS: QuantityUnit[] = ["g", "piece", "serving"];
 
 export function totalsOf(entry: EntrySnapshot): Nutrients {
   return {
@@ -34,38 +38,43 @@ export function totalsOf(entry: EntrySnapshot): Nutrients {
  * Totals for a new quantity on an existing entry, computed from the entry's
  * OWN snapshot (never the catalog).
  *
- * - Same unit as the stored basis: scale the basis.
- * - Same unit as the entry's current quantity (e.g. "1 serving" of a food
- *   whose basis is grams): scale the saved totals proportionally. This keeps
- *   the conversion that was valid when the entry was created.
+ * - First scales from the stored basis and stored per-entry unit conversions
+ *   (`grams_per_serving` / `grams_per_piece`), so unit round-trips such as
+ *   serving -> g -> serving survive across edits and later catalog changes.
+ * - Legacy fallback: for older rows without stored conversion weights, if the
+ *   requested unit matches the entry's current `quantity_unit`, scales the
+ *   saved totals proportionally.
  * - Anything else cannot be converted from the snapshot and yields `null`.
  */
 export function rescaleEntry(
   entry: EntrySnapshot,
   quantity: Quantity,
 ): Nutrients | null {
-  if (quantity.unit === entry.basis_unit) {
-    return calculateNutrition(
-      {
-        name: "snapshot",
-        aliases: [],
-        weightState: "not-applicable",
-        basis: { amount: entry.basis_amount, unit: entry.basis_unit },
-        nutrients: {
-          kcal: entry.kcal_per_basis,
-          proteinG: entry.protein_g_per_basis,
-          carbsG: entry.carbs_g_per_basis,
-          fatG: entry.fat_g_per_basis,
-        },
-        source: "snapshot",
+  const fromBasis = calculateNutrition(
+    {
+      name: "snapshot",
+      aliases: [],
+      weightState: "not-applicable",
+      basis: { amount: entry.basis_amount, unit: entry.basis_unit },
+      nutrients: {
+        kcal: entry.kcal_per_basis,
+        proteinG: entry.protein_g_per_basis,
+        carbsG: entry.carbs_g_per_basis,
+        fatG: entry.fat_g_per_basis,
       },
-      quantity,
-    );
-  }
+      gramsPerServing: entry.grams_per_serving ?? undefined,
+      gramsPerPiece: entry.grams_per_piece ?? undefined,
+      source: "snapshot",
+    },
+    quantity,
+  );
+  if (fromBasis) return fromBasis;
+
   if (
     quantity.unit === entry.quantity_unit &&
     Number.isFinite(quantity.amount) &&
     quantity.amount > 0 &&
+    Number.isFinite(entry.quantity_amount) &&
     entry.quantity_amount > 0
   ) {
     const factor = quantity.amount / entry.quantity_amount;
@@ -82,5 +91,11 @@ export function rescaleEntry(
 
 /** Units an existing entry can be re-quantified in without changing its basis. */
 export function editableUnits(entry: EntrySnapshot): QuantityUnit[] {
-  return [...new Set<QuantityUnit>([entry.quantity_unit, entry.basis_unit])];
+  const units = new Set<QuantityUnit>([entry.quantity_unit, entry.basis_unit]);
+  for (const unit of ALL_UNITS) {
+    if (rescaleEntry(entry, { amount: 1, unit }) !== null) {
+      units.add(unit);
+    }
+  }
+  return [...units];
 }

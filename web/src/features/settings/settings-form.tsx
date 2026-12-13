@@ -1,8 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 import { Field } from "@/components/field";
 import { useNotice } from "@/features/diary/use-notice";
+import type {
+  SettingsPatch,
+  TargetProfilePatch,
+} from "@/lib/targets/repository";
 import { saveSettingsAction } from "./actions";
 
 type Profile = {
@@ -28,6 +33,8 @@ const FIELDS: Array<[keyof Profile, string]> = [
   ["referenceTdeeKcal", "Reference TDEE (kcal)"],
 ];
 
+const MAX_INT32 = 2_147_483_647;
+
 function toText(values: SettingsValues): Record<string, string> {
   const out: Record<string, string> = {
     estimatedBmrKcal: String(values.estimatedBmrKcal),
@@ -40,8 +47,39 @@ function toText(values: SettingsValues): Record<string, string> {
   return out;
 }
 
-/** Targets and reference values; every field is independently editable. */
+function parseFieldValue(
+  raw: string | undefined,
+  label: string,
+  integerOnly = false,
+): { ok: true; value: number } | { ok: false; error: string } {
+  const trimmed = (raw ?? "").trim();
+  if (trimmed === "") {
+    return {
+      ok: false,
+      error: `${label} must be ${integerOnly ? "a non-negative integer" : "a non-negative number"}.`,
+    };
+  }
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0) {
+    return {
+      ok: false,
+      error: `${label} must be ${integerOnly ? "a non-negative integer" : "a non-negative number"}.`,
+    };
+  }
+  if (integerOnly && (!Number.isInteger(value) || value > MAX_INT32)) {
+    return { ok: false, error: `${label} must be a non-negative integer.` };
+  }
+  return { ok: true, value };
+}
+
+/**
+ * Targets and reference values; every field is independently editable.
+ * Only fields actually changed relative to the saved baseline are submitted,
+ * so concurrent disjoint edits from another session are preserved.
+ */
 export function SettingsForm({ initial }: { initial: SettingsValues }) {
+  const router = useRouter();
+  const [baseline, setBaseline] = useState<SettingsValues>(initial);
   const [text, setText] = useState(() => toText(initial));
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -53,26 +91,92 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
   function submit(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    const read = (key: string) =>
-      text[key]?.trim() === "" ? Number.NaN : Number(text[key]);
-    const profile = (type: "training" | "rest") => ({
-      kcal: read(`${type}.kcal`),
-      proteinG: read(`${type}.proteinG`),
-      carbsG: read(`${type}.carbsG`),
-      fatG: read(`${type}.fatG`),
-      referenceTdeeKcal: read(`${type}.referenceTdeeKcal`),
-    });
+
+    const baselineText = toText(baseline);
+    const trainingPatch: TargetProfilePatch = {};
+    const restPatch: TargetProfilePatch = {};
+    const settingsPatch: SettingsPatch = {};
+    let changedCount = 0;
+
+    for (const type of ["training", "rest"] as const) {
+      const targetPatch = type === "training" ? trainingPatch : restPatch;
+      const prefix = type === "training" ? "Training" : "Rest";
+      for (const [key, label] of FIELDS) {
+        const fieldKey = `${type}.${key}`;
+        if ((text[fieldKey] ?? "").trim() === baselineText[fieldKey]) continue;
+        const parsed = parseFieldValue(text[fieldKey], `${prefix} ${label}`);
+        if (!parsed.ok) {
+          setError(parsed.error);
+          return;
+        }
+        if (parsed.value === baseline[type][key]) continue;
+        targetPatch[key] = parsed.value;
+        changedCount += 1;
+      }
+    }
+
+    if (
+      (text.estimatedBmrKcal ?? "").trim() !== baselineText.estimatedBmrKcal
+    ) {
+      const parsed = parseFieldValue(
+        text.estimatedBmrKcal,
+        "Estimated BMR (kcal)",
+      );
+      if (!parsed.ok) {
+        setError(parsed.error);
+        return;
+      }
+      if (parsed.value !== baseline.estimatedBmrKcal) {
+        settingsPatch.estimatedBmrKcal = parsed.value;
+        changedCount += 1;
+      }
+    }
+
+    if ((text.baselineSteps ?? "").trim() !== baselineText.baselineSteps) {
+      const parsed = parseFieldValue(
+        text.baselineSteps,
+        "Baseline steps",
+        true,
+      );
+      if (!parsed.ok) {
+        setError(parsed.error);
+        return;
+      }
+      if (parsed.value !== baseline.baselineSteps) {
+        settingsPatch.baselineSteps = parsed.value;
+        changedCount += 1;
+      }
+    }
+
+    if (changedCount === 0) {
+      notify("No changes to save");
+      return;
+    }
+
     startTransition(async () => {
       const result = await saveSettingsAction({
-        training: profile("training"),
-        rest: profile("rest"),
-        settings: {
-          estimatedBmrKcal: read("estimatedBmrKcal"),
-          baselineSteps: read("baselineSteps"),
-        },
+        training: trainingPatch,
+        rest: restPatch,
+        settings: settingsPatch,
       });
-      if (result.ok) notify(result.message ?? "Settings saved");
-      else setError(result.error ?? "Could not save settings.");
+      if (result.ok) {
+        if (result.data) {
+          setBaseline(result.data);
+          setText(toText(result.data));
+        } else {
+          setBaseline((current) => ({
+            training: { ...current.training, ...trainingPatch },
+            rest: { ...current.rest, ...restPatch },
+            estimatedBmrKcal:
+              settingsPatch.estimatedBmrKcal ?? current.estimatedBmrKcal,
+            baselineSteps: settingsPatch.baselineSteps ?? current.baselineSteps,
+          }));
+        }
+        notify(result.message ?? "Settings saved");
+        router.refresh();
+      } else {
+        setError(result.error ?? "Could not save settings.");
+      }
     });
   }
 
@@ -129,8 +233,8 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
       <p className="note">
         Calorie targets and macro targets are edited independently: changing
         calories does not recalculate your macros, and the other way round.
-        Saved targets apply when a day type is selected or reselected; days you
-        already set keep their snapshot.
+        Saved targets apply when a day type is selected or when you choose Apply
+        current targets on a day; days you already set keep their snapshot.
       </p>
       <p className="error" role="alert">
         {error}

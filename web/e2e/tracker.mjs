@@ -26,6 +26,7 @@ const bangkok = (offset = 0) => {
   noon.setUTCDate(noon.getUTCDate() + offset);
   return noon.toISOString().slice(0, 10);
 };
+const today = bangkok(0);
 const yesterday = bangkok(-1);
 
 let passed = 0;
@@ -213,10 +214,22 @@ try {
     "quantity stays visible after the error",
     (await page.locator('dialog [name="amount"]').inputValue()) === "200",
   );
-  await page.keyboard.press("Escape");
+
+  // Follow the in-sheet link from Foods to Diary and verify the sheet releases
+  // body.sheet-open on unmount so mobile scrolling is never locked.
+  await page.locator("dialog .error a").click();
+  await page.waitForURL(new RegExp(`/diary\\?date=${yesterday}`));
+  const scrollState = await page.evaluate(() => ({
+    hasSheetOpen: document.body.classList.contains("sheet-open"),
+    overflow: getComputedStyle(document.body).overflow,
+  }));
+  check(
+    "navigating from Foods sheet to Diary clears body scroll lock",
+    !scrollState.hasSheetOpen && scrollState.overflow !== "hidden",
+    JSON.stringify(scrollState),
+  );
 
   // Set yesterday as a training day, then log again from Foods.
-  await page.goto(`${BASE}/diary?date=${yesterday}`);
   await page.getByLabel("Day type").selectOption("training");
   await page.getByText("2,250", { exact: false }).first().waitFor();
   await page.goto(`${BASE}/foods?date=${yesterday}`);
@@ -303,6 +316,47 @@ try {
     (await remaining(page)) === "1,469",
   );
 
+  // Manual quantity-only edit scales saved basis (1 -> 2 servings = 900 kcal).
+  await page.getByRole("button", { name: /Street noodles/ }).click();
+  await page.locator('dialog [name="amount"]').fill("2");
+  const scaledManualPreview = await text(page, "dialog .sheet-totals");
+  check(
+    "manual quantity-only edit previews scaled totals (900 kcal)",
+    scaledManualPreview.includes("900"),
+    scaledManualPreview,
+  );
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-testid="kcal-remaining"]')?.textContent ===
+      "1,019",
+  );
+  check(
+    "manual quantity-only edit scales saved basis (1,919 - 900)",
+    (await remaining(page)) === "1,019",
+  );
+
+  // Explicit nutrition replacement restores 1 serving / 450 kcal.
+  await page.getByRole("button", { name: /Street noodles/ }).click();
+  await page.getByRole("button", { name: "Edit nutrition values" }).click();
+  await page.locator('dialog [name="amount"]').fill("1");
+  await page.locator('dialog [name="kcal"]').fill("450");
+  await page.locator('dialog [name="proteinG"]').fill("20");
+  await page.locator('dialog [name="carbsG"]').fill("60");
+  await page.locator('dialog [name="fatG"]').fill("12");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-testid="kcal-remaining"]')?.textContent ===
+      "1,469",
+  );
+  check(
+    "explicit manual nutrition edit replaces basis (back to 1,469)",
+    (await remaining(page)) === "1,469",
+  );
+
   // 8 — day type switch preserves intake and changes target.
   await page.getByLabel("Day type").selectOption("training");
   await page.waitForFunction(
@@ -321,11 +375,12 @@ try {
       "1,469",
   );
 
-  // 9 — snapshots: edit catalog to 150 kcal/100 g; existing entry stays 130.
+  // 9 — snapshots: edit catalog to 150 kcal/100 g and 200 g/serving; existing entry stays 130.
   await page.goto(`${BASE}/foods`);
   await page.getByRole("button", { name: /Cooked white rice/ }).click();
   await page.getByRole("button", { name: "Edit food" }).click();
   await page.locator('dialog [name="kcal"]').fill("150");
+  await page.locator('dialog [name="gramsPerServing"]').fill("200");
   await page.getByRole("button", { name: "Save food" }).click();
   await page.locator("dialog").waitFor({ state: "hidden" });
   await page.goto(`${BASE}/`);
@@ -399,13 +454,61 @@ try {
   );
   check("focus lands on Log food after deleting a row", true);
 
-  // 12 — date navigation + refresh persistence.
+  // 12 — date navigation + refresh persistence + unit round-trip after catalog edits.
   await page.getByRole("link", { name: "Previous day" }).click();
   await page.waitForURL(new RegExp(`date=${yesterday}`));
+  const nextDayHref = await page
+    .getByRole("link", { name: "Next day" })
+    .getAttribute("href");
+  check(
+    "Next day link explicitly encodes resolved date (safe across Bangkok midnight)",
+    nextDayHref === `/diary?date=${today}`,
+    String(nextDayHref),
+  );
   check(
     "Previous day shows yesterday's entry",
     (await remaining(page)) === "1,990",
   );
+
+  // Unit round-trip on yesterday's rice entry (snapshotted at 130 kcal/100 g, 150 g/serving
+  // BEFORE the catalog was edited to 150 kcal/100 g, 200 g/serving): g -> serving -> g -> serving.
+  await page.getByRole("button", { name: /Cooked white rice/ }).click();
+  await page.locator('dialog select[name="unit"]').selectOption("serving");
+  await page.locator('dialog [name="amount"]').fill("1");
+  const servingPreview = await text(page, "dialog .sheet-totals");
+  check(
+    "historical entry retains snapshotted 150 g/serving (195 kcal) after catalog change",
+    servingPreview.includes("195"),
+    servingPreview,
+  );
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-testid="kcal-remaining"]')?.textContent ===
+      "2,055",
+  );
+  await page.getByRole("button", { name: /Cooked white rice/ }).click();
+  await page.locator('dialog select[name="unit"]').selectOption("g");
+  await page.locator('dialog [name="amount"]').fill("200");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-testid="kcal-remaining"]')?.textContent ===
+      "1,990",
+  );
+  await page.getByRole("button", { name: /Cooked white rice/ }).click();
+  await page.locator('dialog select[name="unit"]').selectOption("serving");
+  await page.locator('dialog [name="amount"]').fill("1");
+  const roundTripPreview = await text(page, "dialog .sheet-totals");
+  check(
+    "serving -> g -> serving round-trip preserves 195 kcal snapshot",
+    roundTripPreview.includes("195"),
+    roundTripPreview,
+  );
+  await page.keyboard.press("Escape");
+
   await page.reload();
   check("persists across refresh", (await remaining(page)) === "1,990");
   await page.getByRole("link", { name: "Foods" }).last().click();
@@ -426,8 +529,61 @@ try {
   const json = await page.request.get(`${BASE}/api/export?all=1&format=json`);
   check("JSON export returns all entries", (await json.json()).length >= 3);
 
-  // 14 — Settings: calorie edit leaves macros alone.
+  // 13b — deleting a referenced food preserves historical entry, totals, and quantity editor.
+  await page.getByRole("button", { name: /Cooked white rice/ }).click();
+  await page.getByRole("button", { name: "Edit food" }).click();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("button", { name: "Confirm remove" }).click();
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  await page
+    .getByRole("button", { name: /Cooked white rice/ })
+    .waitFor({ state: "detached" });
+  check(
+    "referenced food deleted cleanly",
+    (await page.getByRole("button", { name: /Cooked white rice/ }).count()) ===
+      0,
+  );
+  await page.goto(`${BASE}/diary?date=${yesterday}`);
+  check(
+    "historical entry and totals survive live food deletion",
+    (await remaining(page)) === "1,990",
+  );
+  await page.getByRole("button", { name: /Cooked white rice/ }).click();
+  check(
+    "deleted-food entry keeps the quantity editor",
+    (await page.locator("dialog h2").textContent())?.trim() === "Edit entry",
+  );
+  await page.locator('dialog [name="amount"]').fill("100");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-testid="kcal-remaining"]')?.textContent ===
+      "2,120",
+  );
+  check(
+    "deleted-food entry scales saved basis cleanly (2,250 - 130)",
+    (await remaining(page)) === "2,120",
+  );
+
+  // 14 — Settings: validation rejects fractional steps before writing; calorie edit leaves macros alone.
   await page.goto(`${BASE}/settings`);
+  await page.locator('[name="training.kcal"]').fill("2400");
+  await page.locator('[name="baselineSteps"]').fill("4000.5");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await page.locator(".error:not(:empty)").waitFor();
+  check(
+    "fractional baselineSteps rejected and inputs stay visible",
+    (await page.locator('[name="training.kcal"]').inputValue()) === "2400" &&
+      (await page.locator('[name="baselineSteps"]').inputValue()) === "4000.5",
+  );
+  await page.reload();
+  check(
+    "rejected settings patch persisted nothing",
+    (await page.locator('[name="training.kcal"]').inputValue()) === "2250" &&
+      (await page.locator('[name="baselineSteps"]').inputValue()) === "4000",
+  );
+
   const macroBefore = await page.locator('[name="rest.proteinG"]').inputValue();
   await page.locator('[name="rest.kcal"]').fill("1999");
   await page.getByRole("button", { name: "Save settings" }).click();
@@ -450,21 +606,21 @@ try {
     "today's existing snapshot not rewritten by profile edit",
     (await remaining(page)) === "1,319",
   );
-  await page.getByLabel("Day type").selectOption("training");
-  await page.waitForFunction(
-    () =>
-      document.querySelector('[data-testid="kcal-remaining"]')?.textContent ===
-      "1,520",
-  );
-  await page.getByLabel("Day type").selectOption("rest");
+  await page.getByRole("button", { name: "Apply current targets" }).click();
   await page.waitForFunction(
     () =>
       document.querySelector('[data-testid="kcal-remaining"]')?.textContent ===
       "1,269",
   );
   check(
-    "reselecting rest applies the edited profile (1,999)",
+    "Apply current targets updates selected rest day in one write (1,999)",
     (await remaining(page)) === "1,269",
+  );
+  check(
+    "Apply current targets hides once snapshot matches current profile",
+    (await page
+      .getByRole("button", { name: "Apply current targets" })
+      .count()) === 0,
   );
 
   // 15 — responsive + keyboard checks.
