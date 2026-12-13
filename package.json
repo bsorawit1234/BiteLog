@@ -1,0 +1,15 @@
+{
+  "name": "bitelog",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @bitelog/web dev",
+    "build": "pnpm --filter @bitelog/web build",
+    "start": "pnpm --filter @bitelog/web start",
+    "lint": "pnpm --filter @bitelog/web lint",
+    "typecheck": "pnpm --filter @bitelog/web typecheck"
+  }
+}
