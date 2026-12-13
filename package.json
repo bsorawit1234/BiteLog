@@ -12,7 +12,12 @@
     "build": "npm run build --workspace web --",
     "start": "npm run start --workspace web --",
     "lint": "npm run lint --workspace web --",
-    "typecheck": "npm run typecheck --workspace web --"
+    "typecheck": "npm run typecheck --workspace web --",
+    "test": "npm run test --workspace web --",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db"
   },
   "devDependencies": {
     "supabase": "^3.6.0"
