@@ -19,12 +19,12 @@ Behaviour fix found while building: editing the quantity of an entry logged in a
 | Check | Result |
 | --- | --- |
 | `npm ci` | 0 vulnerabilities |
-| `npm run lint` (Biome) | 70 files, no issues |
+| `npm run lint` (Biome) | 78 files, no issues |
 | `npm run typecheck` | pass |
-| `npm test` | 12 files, **96 tests pass** (including 13 against the live local Supabase stack with real GoTrue JWTs and RLS) |
-| `npm run build` | compiled; the Phase 0 proof page and endpoint both return HTTP 404 in production |
-| `npm run db:reset` + `npm run db:test` | migration applies; pgTAP 18/18 pass |
-| `node web/e2e/tracker.mjs` (Chrome, headless) | **56/56 checks pass**, also passed on the pre-reset database |
+| `npm test` | 19 files, **121 tests pass**, including 17 repository checks and a 1,001-row export against local Supabase |
+| `npm run build` | compiled; production returns HTTP 404 for the proof page and GET, HEAD, OPTIONS, and POST on its API |
+| `npm run db:reset` + `npm run db:test` | migrations apply; pgTAP 28/28 pass |
+| `node web/e2e/tracker.mjs` (Chrome, headless) | **70/70 checks pass** |
 
 ## Browser flows verified (`web/e2e/tracker.mjs`)
 
@@ -33,10 +33,10 @@ Behaviour fix found while building: editing the quantity of an entry logged in a
 - Create saved foods (rice with a 150 g serving, eggs by piece); Thai alias search (`ข้าว`) finds rice only; invalid food keeps typed values.
 - Log from Foods to **yesterday**: refused with guidance while that date has no day type; after setting it, the entry lands on yesterday (1,990 kcal left of 2,250) and Today stays empty.
 - Log 200 g rice → preview and saved 260 kcal; edit to 100 g → 130 kcal; manual one-off 450 kcal; rest → training moves 2,049 → 2,250 with intake preserved.
-- Catalog edit to 150 kcal/100 g: the existing entry keeps 130 kcal, a new 100 g entry is 150 kcal.
+- Catalog edit to 150 kcal/100 g: the existing entry keeps 130 kcal, a new 100 g entry is 150 kcal, and a historical serving converts to grams and back at the snapshotted conversion. Deleting that saved food preserves the historical entry and its quantity editor.
 - Over target: ring shows **51 kcal over**. Diary and Today agree. Delete removes the entry and moves focus to **Log food**. Sheet focus returns to its trigger.
 - Previous-day navigation, refresh persistence, date carried into Foods, CSV and JSON export.
-- Settings: changing rest calories to 1,999 leaves protein/carbs/fat and the training profile alone, does not rewrite today's snapshot, and applies when rest is reselected.
+- Settings: fractional baseline steps are rejected without writing the target edits. Changing rest calories to 1,999 leaves untouched fields and today's snapshot intact. **Apply current targets** updates that snapshot in one action.
 - Layout: no horizontal overflow on all four screens at 390 px and 1,280 px; sidebar on desktop, dock on mobile; **Log food** visible at 390 px; manual form reachable in a 360 px-tall viewport; Escape closes the sheet; sign-out returns to `/login`.
 
 Screenshots: [today 390](phase-1-screens/today-390.png), [over target 390](phase-1-screens/today-over-390.png), [today 1,280](phase-1-screens/today-1280.png), [foods 1,280](phase-1-screens/foods-1280.png).

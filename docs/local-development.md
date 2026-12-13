@@ -13,7 +13,7 @@ npm ci
 ```sh
 npm run db:start   # needs Docker; prints API_URL and PUBLISHABLE_KEY
 npm run db:reset   # applies supabase/migrations from scratch
-npm run db:test    # pgTAP ownership/RLS tests (18 assertions)
+npm run db:test    # pgTAP ownership and database integrity tests
 ```
 
 ## 3. Configure the web app
@@ -55,7 +55,7 @@ Real-browser flow (needs Google Chrome and a running server):
 BASE_URL=http://localhost:3100 node web/e2e/tracker.mjs
 ```
 
-It creates a disposable user, runs 56 checks across sign-in, saved foods, one-off entries, dated history, day types, targets, export, layout at 390 px and 1,280 px, and sign-out, and refreshes screenshots in `docs/validation/phase-1-screens/`.
+It creates a disposable user, checks sign-in, logging, history, food deletion, target changes, export, and layout at 390 px and 1,280 px. By default it writes screenshots to `docs/validation/phase-1-screens/`. Set `SHOT_DIR` to use another directory.
 
 ## Not covered locally
 
