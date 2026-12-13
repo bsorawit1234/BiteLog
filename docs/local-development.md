@@ -28,7 +28,7 @@ Fill in from the `db:start` output (local-only demo values; never commit `.env.l
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — `PUBLISHABLE_KEY`
 - `BITELOG_INTEGRATION_URL` / `BITELOG_INTEGRATION_APIKEY` — same two values, used only by `npm test`
 
-Leave `OPENAI_API_KEY` empty. Phase 1 needs no AI credentials; `/proof` keeps using the local fake provider.
+Phase 1 needs no AI credentials. In development, `/proof` uses the labelled fake provider with `OPENAI_API_KEY` empty. To run a live proof with an API key, start the development server with `npm run dev -- --hostname 127.0.0.1` and open `http://127.0.0.1:3000/proof`. Production builds disable the proof page and endpoint.
 
 ## 4. Run
 

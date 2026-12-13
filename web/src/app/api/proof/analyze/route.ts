@@ -22,6 +22,7 @@ import type { FoodReference, Nutrients } from "@/lib/nutrition/types";
 const MAX_TEXT_CHARS = 4000;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MiB
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 type ImageSignature = {
   mimeType: (typeof ALLOWED_IMAGE_TYPES)[number];
@@ -201,6 +202,30 @@ async function readInput(request: Request): Promise<MealInput> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (process.env.NODE_ENV === "production") {
+    return Response.json({ ok: false }, { status: 404 });
+  }
+  if (process.env.OPENAI_API_KEY) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("origin");
+    if (
+      !LOOPBACK_HOSTS.has(url.hostname) ||
+      (origin !== null && origin !== url.origin) ||
+      request.headers.get("sec-fetch-site") === "cross-site"
+    ) {
+      return Response.json(
+        {
+          ok: false,
+          error: {
+            kind: "unavailable",
+            message: "Live proof requests must come from the local browser.",
+          },
+        },
+        { status: 403 },
+      );
+    }
+  }
+
   let input: MealInput;
   try {
     input = await readInput(request);

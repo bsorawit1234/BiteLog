@@ -68,6 +68,15 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (!user && !isPublicPath(pathname)) {
+    if (pathname.startsWith("/api/")) {
+      return withSession(
+        NextResponse.json(
+          { error: "Sign in required." },
+          { status: 401, headers: { "cache-control": "no-store" } },
+        ),
+        response,
+      );
+    }
     return withSession(
       NextResponse.redirect(new URL("/login", request.url)),
       response,

@@ -90,8 +90,8 @@ try {
       maxRedirects: 0,
     });
     check(
-      "signed-out export is not served",
-      api.status() !== 200,
+      "signed-out export returns 401",
+      api.status() === 401,
       `(status ${api.status()})`,
     );
     await context.close();

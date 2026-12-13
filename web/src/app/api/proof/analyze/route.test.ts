@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { POST } from "./route";
 
 const PNG_1PX_BASE64 =
@@ -49,10 +49,38 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const [key, value] of Object.entries(savedEnv)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
+});
+
+describe("POST /api/proof/analyze — access", () => {
+  test("is disabled on a production build", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const response = await POST(jsonRequest({ kind: "text", text: "Rice" }));
+    expect(response.status).toBe(404);
+  });
+
+  test("rejects non-local and cross-origin requests before selecting the live provider", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "placeholder-not-a-live-key");
+    const body = JSON.stringify({ kind: "text", text: "Rice" });
+    const requests = [
+      new Request("http://bitelog.example/api/proof/analyze", {
+        method: "POST",
+        body,
+      }),
+      new Request("http://localhost/api/proof/analyze", {
+        method: "POST",
+        headers: { origin: "http://other.example" },
+        body,
+      }),
+    ];
+    for (const request of requests) {
+      expect((await POST(request)).status).toBe(403);
+    }
+  });
 });
 
 describe("POST /api/proof/analyze — text", () => {
