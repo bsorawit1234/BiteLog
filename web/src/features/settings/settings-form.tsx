@@ -90,6 +90,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (pending) return;
     setError(null);
 
     const baselineText = toText(baseline);
@@ -196,6 +197,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
                 min="0"
                 step="any"
                 required
+                disabled={pending}
                 value={text[`${type}.${key}`]}
                 onChange={set(`${type}.${key}`)}
               />
@@ -214,6 +216,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
             min="0"
             step="any"
             required
+            disabled={pending}
             value={text.estimatedBmrKcal}
             onChange={set("estimatedBmrKcal")}
           />
@@ -225,6 +228,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
             min="0"
             step="1"
             required
+            disabled={pending}
             value={text.baselineSteps}
             onChange={set("baselineSteps")}
           />

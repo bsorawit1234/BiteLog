@@ -34,23 +34,8 @@ export function totalsOf(entry: EntrySnapshot): Nutrients {
   };
 }
 
-/**
- * Totals for a new quantity on an existing entry, computed from the entry's
- * OWN snapshot (never the catalog).
- *
- * - First scales from the stored basis and stored per-entry unit conversions
- *   (`grams_per_serving` / `grams_per_piece`), so unit round-trips such as
- *   serving -> g -> serving survive across edits and later catalog changes.
- * - Legacy fallback: for older rows without stored conversion weights, if the
- *   requested unit matches the entry's current `quantity_unit`, scales the
- *   saved totals proportionally.
- * - Anything else cannot be converted from the snapshot and yields `null`.
- */
-export function rescaleEntry(
-  entry: EntrySnapshot,
-  quantity: Quantity,
-): Nutrients | null {
-  const fromBasis = calculateNutrition(
+function scaleFromBasis(entry: EntrySnapshot, quantity: Quantity) {
+  return calculateNutrition(
     {
       name: "snapshot",
       aliases: [],
@@ -68,6 +53,33 @@ export function rescaleEntry(
     },
     quantity,
   );
+}
+
+/**
+ * Totals for a new quantity on an existing entry, computed from the entry's
+ * OWN snapshot (never the catalog).
+ *
+ * - First scales from the stored basis and stored per-entry unit conversions
+ *   (`grams_per_serving` / `grams_per_piece`), so unit round-trips such as
+ *   serving -> g -> serving survive across edits and later catalog changes.
+ * - Legacy fallback: for older rows without stored conversion weights, if the
+ *   requested unit matches the entry's current `quantity_unit`, scales the
+ *   saved totals proportionally.
+ * - Anything else cannot be converted from the snapshot and yields `null`.
+ */
+export function rescaleEntry(
+  entry: EntrySnapshot,
+  quantity: Quantity,
+): Nutrients | null {
+  // Keep the saved quantity unit when its conversion cannot be reversed.
+  // The fallback below needs the original unit and its historical totals.
+  if (
+    quantity.unit !== entry.quantity_unit &&
+    !scaleFromBasis(entry, { amount: 1, unit: entry.quantity_unit })
+  ) {
+    return null;
+  }
+  const fromBasis = scaleFromBasis(entry, quantity);
   if (fromBasis) return fromBasis;
 
   if (
@@ -91,11 +103,6 @@ export function rescaleEntry(
 
 /** Units an existing entry can be re-quantified in without changing its basis. */
 export function editableUnits(entry: EntrySnapshot): QuantityUnit[] {
-  const units = new Set<QuantityUnit>([entry.quantity_unit, entry.basis_unit]);
-  for (const unit of ALL_UNITS) {
-    if (rescaleEntry(entry, { amount: 1, unit }) !== null) {
-      units.add(unit);
-    }
-  }
-  return [...units];
+  const units = new Set([entry.quantity_unit, entry.basis_unit, ...ALL_UNITS]);
+  return [...units].filter((unit) => rescaleEntry(entry, { amount: 1, unit }));
 }

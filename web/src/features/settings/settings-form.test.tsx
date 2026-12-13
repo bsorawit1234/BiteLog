@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { SettingsActionResult } from "./actions";
 import { SettingsForm, type SettingsValues } from "./settings-form";
 
 const refreshMock = vi.fn();
@@ -119,5 +121,36 @@ describe("SettingsForm", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/integer/i);
     expect(trainingKcal.value).toBe("2400");
     expect(steps.value).toBe("4000.5");
+  });
+
+  test("disables every settings input while an earlier save is pending", async () => {
+    const pending = Promise.withResolvers<SettingsActionResult>();
+    saveSettingsMock.mockReturnValueOnce(pending.promise);
+    const { container } = render(<SettingsForm initial={initial} />);
+    const calories = container.querySelector('input[name="rest.kcal"]');
+    if (!(calories instanceof HTMLInputElement))
+      throw new Error("Missing calorie input");
+    fireEvent.change(calories, { target: { value: "1999" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Saving…" })
+        .disabled,
+    ).toBe(true);
+    for (const input of container.querySelectorAll("input")) {
+      expect(input.matches(":disabled")).toBe(true);
+    }
+
+    await act(async () => {
+      pending.resolve({
+        ok: true,
+        data: { ...initial, rest: { ...initial.rest, kcal: 1999 } },
+      });
+    });
+    expect(calories.matches(":disabled")).toBe(false);
+    expect(calories.value).toBe("1999");
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Baseline steps").value,
+    ).toBe("4000");
   });
 });

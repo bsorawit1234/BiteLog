@@ -102,10 +102,9 @@ describe("rescaleEntry", () => {
     expect(
       rescaleEntry(legacyServing, { amount: 2, unit: "serving" })?.kcal,
     ).toBe(390);
-    expect(rescaleEntry(legacyServing, { amount: 100, unit: "g" })?.kcal).toBe(
-      130,
-    );
-    expect(editableUnits(legacyServing)).toEqual(["serving", "g"]);
+    // Switching to grams would discard the only known serving snapshot.
+    expect(rescaleEntry(legacyServing, { amount: 100, unit: "g" })).toBeNull();
+    expect(editableUnits(legacyServing)).toEqual(["serving"]);
   });
 
   test("rejects unsupported conversions and invalid amounts", () => {
