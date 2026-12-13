@@ -1,10 +1,16 @@
-export default function Home() {
+import type { Metadata } from "next";
+import { DayScreen } from "@/features/diary/day-screen";
+
+export const metadata: Metadata = { title: "Today" };
+export const dynamic = "force-dynamic";
+
+export default function TodayPage(props: PageProps<"/">) {
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16">
-      <h1 className="text-4xl font-semibold tracking-tight text-[#d5fa86]">
-        BiteLog
-      </h1>
-      <p className="mt-3 text-lg">Your personal nutrition diary</p>
-    </main>
+    <DayScreen
+      path="/"
+      title="Today"
+      searchParams={props.searchParams}
+      grouped={false}
+    />
   );
 }
