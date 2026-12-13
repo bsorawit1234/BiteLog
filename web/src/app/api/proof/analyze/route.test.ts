@@ -140,6 +140,13 @@ describe("POST /api/proof/analyze — image", () => {
       )
       .join(" ");
     expect(clarifications).toMatch(/estimated from photo/i);
+    // Ambiguous serving: at least one photo item stays unresolved for review
+    // instead of receiving an invented portion.
+    const unresolved = body.candidates.filter(
+      (candidate: { status: string; nutrients: unknown }) =>
+        candidate.status === "needs-review" || candidate.nutrients === null,
+    );
+    expect(unresolved.length).toBeGreaterThan(0);
   });
 
   test("rejects an invalid file whose bytes are not an image", async () => {
