@@ -1,7 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { authenticate, emptyAuthState } from "./actions";
+import type { AuthFormState } from "./actions";
+import { authenticate } from "./actions";
+
+const emptyAuthState: AuthFormState = { error: null, info: null };
 
 export function LoginForm() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");

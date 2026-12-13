@@ -471,5 +471,65 @@ describe.runIf(Boolean(url && apiKey))(
       expect(searchFoods(foods, "pizza")).toHaveLength(0);
       expect(searchFoods(foods, "")).toHaveLength(foods.length);
     });
+
+    test("a calorie-only target update leaves every macro target intact", async () => {
+      const before = (await getTargetProfiles(alice.client, alice.userId)).rest;
+      const update = await updateTargetProfile(
+        alice.client,
+        alice.userId,
+        "rest",
+        { kcal: 1999 },
+      );
+      expect(update.ok).toBe(true);
+      const after = (await getTargetProfiles(alice.client, alice.userId)).rest;
+      expect(after.kcal_target).toBe(1999);
+      expect(after.protein_target_g).toBe(before.protein_target_g);
+      expect(after.carbs_target_g).toBe(before.carbs_target_g);
+      expect(after.fat_target_g).toBe(before.fat_target_g);
+      await updateTargetProfile(alice.client, alice.userId, "rest", {
+        kcal: before.kcal_target,
+      });
+    });
+
+    test("quantity edit keeps working in the unit the entry was logged in", async () => {
+      const date = shiftDate(today, -9);
+      await setDayType(alice.client, alice.userId, date, "rest");
+      // 1 serving = 150 g of rice -> 195 kcal (basis is grams).
+      const added = await addEntry(alice.client, alice.userId, {
+        kind: "food",
+        date,
+        mealCategory: "Dinner",
+        foodId: rice.id,
+        quantity: { amount: 1, unit: "serving" },
+      });
+      expect(added.ok).toBe(true);
+      if (!added.ok) return;
+      expect(added.data.kcal_total).toBeCloseTo(195);
+
+      const servings = await editEntry(
+        alice.client,
+        alice.userId,
+        added.data.id,
+        {
+          kind: "quantity",
+          quantity: { amount: 2, unit: "serving" },
+        },
+      );
+      expect(servings.ok).toBe(true);
+      if (servings.ok) expect(servings.data.kcal_total).toBeCloseTo(390);
+
+      const grams = await editEntry(alice.client, alice.userId, added.data.id, {
+        kind: "quantity",
+        quantity: { amount: 100, unit: "g" },
+      });
+      expect(grams.ok).toBe(true);
+      if (grams.ok) expect(grams.data.kcal_total).toBeCloseTo(130);
+
+      const piece = await editEntry(alice.client, alice.userId, added.data.id, {
+        kind: "quantity",
+        quantity: { amount: 1, unit: "piece" },
+      });
+      expect(piece.ok).toBe(false);
+    });
   },
 );

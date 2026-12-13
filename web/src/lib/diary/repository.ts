@@ -18,6 +18,7 @@ import {
 } from "@/lib/nutrition/types";
 import type { Database } from "@/lib/supabase/database.types";
 import { assertDateKey } from "./date";
+import { rescaleEntry } from "./entry-math";
 
 /**
  * Dated diary operations.
@@ -473,20 +474,8 @@ export async function editEntry(
   if (edit.kind === "meal") {
     update.meal_category = edit.mealCategory;
   } else if (edit.kind === "quantity") {
-    // Scale the stored basis — never re-read the catalog.
-    const totals = totalsFrom(
-      {
-        amount: existing.basis_amount,
-        unit: existing.basis_unit,
-        nutrients: {
-          kcal: existing.kcal_per_basis,
-          proteinG: existing.protein_g_per_basis,
-          carbsG: existing.carbs_g_per_basis,
-          fatG: existing.fat_g_per_basis,
-        },
-      },
-      edit.quantity,
-    );
+    // Scale the stored snapshot — never re-read the catalog.
+    const totals = rescaleEntry(existing, edit.quantity);
     if (!totals) {
       return {
         ok: false,

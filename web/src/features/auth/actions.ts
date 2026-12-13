@@ -14,8 +14,6 @@ export type AuthFormState = {
   info: string | null;
 };
 
-export const emptyAuthState: AuthFormState = { error: null, info: null };
-
 function field(formData: FormData, name: string): string {
   return String(formData.get(name) ?? "").trim();
 }
