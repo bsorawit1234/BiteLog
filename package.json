@@ -1,7 +1,9 @@
 {
   "name": "bitelog",
   "private": true,
-  "workspaces": ["web"],
+  "workspaces": [
+    "web"
+  ],
   "engines": {
     "node": "^22.13.0 || >=24"
   },
@@ -11,5 +13,8 @@
     "start": "npm run start --workspace web --",
     "lint": "npm run lint --workspace web --",
     "typecheck": "npm run typecheck --workspace web --"
+  },
+  "devDependencies": {
+    "supabase": "^3.6.0"
   }
 }
