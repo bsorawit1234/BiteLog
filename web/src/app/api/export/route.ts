@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isValidDateKey } from "@/lib/diary/date";
 import { entriesToCsv, entriesToJson } from "@/lib/diary/export";
+import type { EntryRow } from "@/lib/diary/repository";
 import { getCurrentUser } from "@/lib/supabase/server";
 
 /**
@@ -26,19 +27,40 @@ export async function GET(request: Request) {
     );
   }
 
-  let query = user.supabase
-    .from("diary_entries")
-    .select("*")
-    .eq("owner_id", user.userId)
-    .order("day", { ascending: true })
-    .order("created_at", { ascending: true });
-  if (!all && date) query = query.eq("day", date);
-  const { data, error } = await query;
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  const entries: EntryRow[] = [];
+  let afterId: string | undefined;
+  // Use the unique entry ID as the cursor, so tied timestamps and deletions
+  // between pages cannot move rows across an offset boundary.
+  for (;;) {
+    let query = user.supabase
+      .from("diary_entries")
+      .select("*")
+      .eq("owner_id", user.userId)
+      .order("id")
+      .limit(500);
+    if (!all && date) query = query.eq("day", date);
+    if (afterId) query = query.gt("id", afterId);
+    const { data, error } = await query;
+    if (error) {
+      return NextResponse.json(
+        { error: "Could not export diary entries." },
+        { status: 500 },
+      );
+    }
+    const last = data.at(-1);
+    if (!last) break;
+    entries.push(...data);
+    afterId = last.id;
   }
 
-  const body = format === "json" ? entriesToJson(data) : entriesToCsv(data);
+  entries.sort(
+    (a, b) =>
+      a.day.localeCompare(b.day) ||
+      a.created_at.localeCompare(b.created_at) ||
+      a.id.localeCompare(b.id),
+  );
+  const body =
+    format === "json" ? entriesToJson(entries) : entriesToCsv(entries);
   const name = `bitelog-${all ? "all" : date}.${format}`;
   return new NextResponse(body, {
     headers: {

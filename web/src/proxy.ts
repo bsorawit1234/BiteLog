@@ -10,10 +10,10 @@ import { type NextRequest, NextResponse } from "next/server";
  * always protected by RLS; this is the optimistic layer plus cookie upkeep.
  */
 
-const PUBLIC_PREFIXES = ["/login", "/proof", "/api/proof"];
+const PROOF_PREFIXES = ["/proof", "/api/proof"];
 
-function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PREFIXES.some(
+function matchesPrefix(pathname: string, prefixes: string[]): boolean {
+  return prefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
@@ -34,6 +34,11 @@ function withSession(
 }
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const isProof = matchesPrefix(pathname, PROOF_PREFIXES);
+  if (isProof && process.env.NODE_ENV === "production") {
+    return new NextResponse(null, { status: 404 });
+  }
   let response = NextResponse.next({ request });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -65,9 +70,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims?.sub ? data.claims : null;
 
-  const { pathname } = request.nextUrl;
-
-  if (!user && !isPublicPath(pathname)) {
+  if (!user && !isProof && !matchesPrefix(pathname, ["/login"])) {
     if (pathname.startsWith("/api/")) {
       return withSession(
         NextResponse.json(

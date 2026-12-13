@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ProviderUsage } from "@/lib/ai/provider";
 import {
   PRICE_SCHEDULE_2026_12_13,
   summarizeUsage,
@@ -221,22 +222,18 @@ export function MealReview({ foods, aiConfigured }: Props) {
 
   function recordAttempt(
     status: UsageAttempt["status"],
-    usage?: {
-      provider: string;
-      model: string;
-      elapsedMs: number;
-      inputTokens: number | null;
-      cachedInputTokens: number | null;
-      outputTokens: number | null;
-    },
+    started: number,
+    usage?: ProviderUsage,
   ) {
+    const elapsedMs =
+      usage?.elapsedMs ?? Math.round(performance.now() - started);
     setAttempts((previous) => [
       ...previous,
       {
         status,
         provider: usage?.provider ?? (aiConfigured ? "openai" : "fake"),
         model: usage?.model ?? "unknown",
-        elapsedMs: usage?.elapsedMs ?? 0,
+        elapsedMs,
         inputTokens: usage?.inputTokens ?? null,
         cachedInputTokens: usage?.cachedInputTokens ?? null,
         outputTokens: usage?.outputTokens ?? null,
@@ -271,6 +268,7 @@ export function MealReview({ foods, aiConfigured }: Props) {
       body = form;
     }
 
+    const started = performance.now();
     try {
       const response = await fetch("/api/proof/analyze", {
         method: "POST",
@@ -279,7 +277,7 @@ export function MealReview({ foods, aiConfigured }: Props) {
       });
       const payload = await response.json();
       if (!payload.ok) {
-        recordAttempt(payload.error?.kind ?? "error");
+        recordAttempt(payload.error?.kind ?? "error", started, payload.usage);
         setError(
           payload.error ?? {
             kind: "other",
@@ -288,7 +286,7 @@ export function MealReview({ foods, aiConfigured }: Props) {
         );
         return;
       }
-      recordAttempt("success", payload.usage);
+      recordAttempt("success", started, payload.usage);
       // Replace the previous result so a retry never duplicates rows.
       setResult({
         mode: payload.mode,
@@ -316,7 +314,7 @@ export function MealReview({ foods, aiConfigured }: Props) {
         })),
       });
     } catch {
-      recordAttempt("error");
+      recordAttempt("error", started);
       setError({
         kind: "network",
         message:

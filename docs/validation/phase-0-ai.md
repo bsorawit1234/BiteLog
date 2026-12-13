@@ -28,7 +28,7 @@ rather than reported as passed.
 
 | Check | Status | Evidence |
 | --- | --- | --- |
-| Integration implemented | **Supported** | `web/src/lib/ai/openai.ts` uses the official `openai` npm SDK v7, Responses API, `responses.parse` + `zodTextFormat` Structured Outputs (`strict` JSON Schema), `reasoning.effort: "low"`, refusal and `status !== "completed"` detection, `usage.input_tokens_details.cached_tokens` capture, timeout/auth/rate-limit error mapping. Key stays server-side (`server-only` module, no `NEXT_PUBLIC_` exposure). |
+| Integration implemented | **Supported** | `web/src/lib/ai/openai.ts` uses the official `openai` npm SDK v7, the Responses API with `zodTextFormat` Structured Outputs, and `reasoning.effort: "low"`. It captures usage before validating output, disables SDK retries, and handles refusal, incomplete results, timeouts, and API errors. The server reads the key only for the loopback launcher. |
 | Text and image input | **Implemented, live-unverified** | Text and `input_image` data-URL parts per the Responses image guide; JPEG/PNG/WebP, ≤3 MiB, longest side ≤1,600 px (browser resize with server-side magic-byte verification). |
 | Structured responses | **Implemented, live-unverified** | Schema in `web/src/lib/ai/schema.ts`; contract tests in `schema.test.ts` cover multi-item output, null quantities, unsupported units, invalid numbers, invalid provider responses. |
 | Low-reasoning option | **Implemented, live-unverified** | `reasoning: { effort: "low" }`. |
@@ -38,8 +38,7 @@ rather than reported as passed.
 
 ## 2. Fake-provider validation (measured, this environment)
 
-All results below were actually executed via `npm test --workspace web` (60 tests) and a
-production-build HTTP smoke test (`npm run build && npm run start`, curl on 2026-12-13).
+The extraction cases below were verified with tests and HTTP requests against the local proof. Run `npm run dev` to use the fake provider. Production builds return 404 for the proof page and analysis endpoint.
 
 | Case | Result |
 | --- | --- |
@@ -50,8 +49,7 @@ production-build HTTP smoke test (`npm run build && npm run start`, curl on 2026
 | Photo: invalid file / oversized (>3 MiB) / MIME mismatch / unsupported type | 400 validation errors with actionable messages (including iPhone HEIC guidance). |
 | Unknown food / missing quantity / unsupported unit | Rows remain `needs-review` with reasons; no nutrients fabricated. |
 
-The fake provider labels every response `provider: "fake", model: "fake-local-v1"`; the UI
-shows a banner when no API key is configured so fake output is never mistaken for model output.
+The fake provider labels every response `provider: "fake", model: "fake-local-v1"`. The review screen identifies the fake provider whenever live calls are disabled.
 
 ## 3. Live benchmark matrix — **BLOCKED (no credentials, no device)**
 
@@ -109,7 +107,7 @@ implemented and unit-tested, but the real Safari behavior must be confirmed on d
 ### What the owner must provide to unblock
 
 1. An OpenAI API key (or activated API credits under an eligible Pro/Business
-   subscription) placed in `web/.env.local` as `OPENAI_API_KEY` — never committed.
+   subscription) placed in the git-ignored `web/.env.local` as `OPENAI_API_KEY`. Run `npm run dev:proof` and open `http://127.0.0.1:3000/proof`.
 2. Confirmation that `gpt-6-luna` (or the chosen `OPENAI_MODEL`) is available to that
    API organization, plus its rate limits.
 3. An iPhone Safari session with real meal photos for the P1–P4 rows and the

@@ -43,23 +43,29 @@ export type ProviderErrorKind =
 
 export class ProviderError extends Error {
   readonly kind: ProviderErrorKind;
+  readonly usage?: ProviderUsage;
 
   constructor(
     kind: ProviderErrorKind,
     message: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { usage?: ProviderUsage },
   ) {
     super(message, options);
     this.name = "ProviderError";
     this.kind = kind;
+    this.usage = options?.usage;
   }
 }
 
 export type FakeProviderMode = "normal" | "timeout" | "refusal" | "malformed";
 
+export function liveProofConfigured(env: NodeJS.ProcessEnv = process.env) {
+  return env.BITELOG_LOCAL_LIVE_PROOF === "1" && Boolean(env.OPENAI_API_KEY);
+}
+
 /**
  * Choose the provider from the environment:
- * - `OPENAI_API_KEY` set → the official OpenAI adapter (model from
+ * - loopback launcher and `OPENAI_API_KEY` set → the official adapter (model from
  *   `OPENAI_MODEL`, defaulting to a low-cost model).
  * - otherwise → the deterministic local fake, so the review flow stays
  *   exercisable without credentials. Responses label the provider so the UI
@@ -71,9 +77,10 @@ export type FakeProviderMode = "normal" | "timeout" | "refusal" | "malformed";
 export function resolveMealProvider(
   env: NodeJS.ProcessEnv = process.env,
 ): MealProvider {
-  if (env.OPENAI_API_KEY) {
+  const apiKey = env.OPENAI_API_KEY;
+  if (apiKey && liveProofConfigured(env)) {
     return createOpenAIMealProvider({
-      apiKey: env.OPENAI_API_KEY,
+      apiKey,
       model: env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
     });
   }

@@ -46,6 +46,7 @@ beforeEach(() => {
   savedEnv.BITELOG_FAKE_MODE = process.env.BITELOG_FAKE_MODE;
   delete process.env.OPENAI_API_KEY;
   delete process.env.BITELOG_FAKE_MODE;
+  vi.stubEnv("BITELOG_LOCAL_LIVE_PROOF", undefined);
 });
 
 afterEach(() => {
@@ -65,6 +66,7 @@ describe("POST /api/proof/analyze — access", () => {
 
   test("rejects non-local and cross-origin requests before selecting the live provider", async () => {
     vi.stubEnv("OPENAI_API_KEY", "placeholder-not-a-live-key");
+    vi.stubEnv("BITELOG_LOCAL_LIVE_PROOF", "1");
     const body = JSON.stringify({ kind: "text", text: "Rice" });
     const requests = [
       new Request("http://bitelog.example/api/proof/analyze", {
@@ -80,6 +82,13 @@ describe("POST /api/proof/analyze — access", () => {
     for (const request of requests) {
       expect((await POST(request)).status).toBe(403);
     }
+  });
+
+  test("uses the fake provider when a key exists without the local launcher", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "not-a-live-key");
+    const response = await POST(jsonRequest({ kind: "text", text: "Rice" }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).usage.provider).toBe("fake");
   });
 });
 

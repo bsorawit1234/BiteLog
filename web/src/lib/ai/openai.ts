@@ -8,6 +8,7 @@ import {
   type MealInput,
   type MealProvider,
   ProviderError,
+  type ProviderUsage,
 } from "./provider";
 import { mealAnalysisSchema, parseMealAnalysis } from "./schema";
 
@@ -55,7 +56,7 @@ export function createOpenAIMealProvider(
   const client = new OpenAI({
     apiKey: options.apiKey,
     timeout: options.timeoutMs ?? 45_000,
-    maxRetries: 1,
+    maxRetries: 0,
   });
 
   return {
@@ -83,18 +84,29 @@ export function createOpenAIMealProvider(
         });
       }
 
-      let response: Awaited<ReturnType<typeof client.responses.parse>>;
+      const measure = (
+        response?: OpenAI.Responses.Response,
+      ): ProviderUsage => ({
+        provider: "openai",
+        model: response?.model || model,
+        elapsedMs: Math.round(performance.now() - started),
+        inputTokens: response?.usage?.input_tokens ?? null,
+        cachedInputTokens:
+          response?.usage?.input_tokens_details?.cached_tokens ?? null,
+        outputTokens: response?.usage?.output_tokens ?? null,
+      });
+      let response: OpenAI.Responses.Response;
       try {
-        response = await client.responses.parse({
+        response = await client.responses.create({
           model,
           input: [{ role: "user", content }],
           reasoning: { effort: "low" },
           text: { format: zodTextFormat(mealAnalysisSchema, "meal_analysis") },
         });
       } catch (error) {
-        throw mapOpenAIError(error);
+        throw mapOpenAIError(error, measure());
       }
-      const elapsedMs = Math.round(performance.now() - started);
+      const usage = measure(response);
 
       // Safety refusals are programmatically detectable in the Responses API.
       const refused = (response.output ?? []).some((item) =>
@@ -103,50 +115,41 @@ export function createOpenAIMealProvider(
           : false,
       );
       if (refused) {
-        throw new ProviderError("refusal", "The model refused this input.");
+        throw new ProviderError("refusal", "The model refused this input.", {
+          usage,
+        });
       }
-      if (response.status !== "completed" || response.output_parsed === null) {
+      if (response.status !== "completed" || !response.output_text) {
         const reason = response.incomplete_details?.reason ?? response.status;
         throw new ProviderError(
           "malformed",
           `Model response did not complete with structured output (${reason}).`,
+          { usage },
         );
       }
 
       let parsed: ReturnType<typeof parseMealAnalysis>;
       try {
-        // Re-validate even SDK-parsed output so the contract holds for any provider.
-        parsed = parseMealAnalysis(response.output_parsed);
+        // Validate after capturing usage so invalid model output still counts.
+        parsed = parseMealAnalysis(JSON.parse(response.output_text));
       } catch (error) {
         throw new ProviderError(
           "malformed",
           "Model response failed schema validation.",
-          { cause: error },
+          { cause: error, usage },
         );
       }
 
-      const usage = response.usage;
-      return {
-        items: parsed.items,
-        usage: {
-          provider: "openai",
-          model: response.model || model,
-          elapsedMs,
-          inputTokens: usage?.input_tokens ?? null,
-          cachedInputTokens: usage?.input_tokens_details?.cached_tokens ?? null,
-          outputTokens: usage?.output_tokens ?? null,
-        },
-      };
+      return { items: parsed.items, usage };
     },
   };
 }
 
-function mapOpenAIError(error: unknown): ProviderError {
+function mapOpenAIError(error: unknown, usage: ProviderUsage): ProviderError {
   if (error instanceof ProviderError) return error;
+  const options = { cause: error, usage };
   if (error instanceof APIConnectionTimeoutError) {
-    return new ProviderError("timeout", "OpenAI request timed out.", {
-      cause: error,
-    });
+    return new ProviderError("timeout", "OpenAI request timed out.", options);
   }
   if (error instanceof APIError) {
     const status = error.status;
@@ -154,21 +157,25 @@ function mapOpenAIError(error: unknown): ProviderError {
       return new ProviderError(
         "unavailable",
         `OpenAI API access failed (HTTP ${status}). Check OPENAI_API_KEY and OPENAI_MODEL.`,
-        { cause: error },
+        options,
       );
     }
     if (status === 429) {
-      return new ProviderError("timeout", "OpenAI API rate limit reached.", {
-        cause: error,
-      });
+      return new ProviderError(
+        "timeout",
+        "OpenAI API rate limit reached.",
+        options,
+      );
     }
     return new ProviderError(
       "other",
-      `OpenAI API error${status ? ` (HTTP ${status})` : ""}: ${error.message}`,
-      { cause: error },
+      `OpenAI API error${status ? ` (HTTP ${status})` : ""}.`,
+      options,
     );
   }
-  return new ProviderError("other", "Unexpected error calling OpenAI.", {
-    cause: error,
-  });
+  return new ProviderError(
+    "other",
+    "Unexpected error calling OpenAI.",
+    options,
+  );
 }

@@ -1,4 +1,5 @@
 import {
+  liveProofConfigured,
   type MealInput,
   ProviderError,
   resolveMealProvider,
@@ -205,7 +206,7 @@ export async function POST(request: Request): Promise<Response> {
   if (process.env.NODE_ENV === "production") {
     return Response.json({ ok: false }, { status: 404 });
   }
-  if (process.env.OPENAI_API_KEY) {
+  if (liveProofConfigured()) {
     const url = new URL(request.url);
     const origin = request.headers.get("origin");
     if (
@@ -248,7 +249,11 @@ export async function POST(request: Request): Promise<Response> {
     if (error instanceof ProviderError) {
       const status = error.kind === "unavailable" ? 503 : 502;
       return Response.json(
-        { ok: false, error: { kind: error.kind, message: error.message } },
+        {
+          ok: false,
+          error: { kind: error.kind, message: error.message },
+          usage: error.usage,
+        },
         { status },
       );
     }
