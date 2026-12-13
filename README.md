@@ -10,14 +10,14 @@ The [original concept](docs/design/bitelog-ui-prototype.html) is also available 
 
 ## Local development
 
-Use Node.js 22.13 or later in the 22.x line, or Node.js 24 or later. The repository pins pnpm 10.34.10.
+Use Node.js 22.13 or later in the 22.x line, or Node.js 24 or later. From the repo root, run:
 
 ```sh
-corepack pnpm install --frozen-lockfile
-corepack pnpm dev
+npm install
+npm run dev
 ```
 
-Open `http://localhost:3000`. The Next.js application lives in `web/`. Run `corepack pnpm lint`, `corepack pnpm typecheck`, or `corepack pnpm build` from the repository root.
+Open `http://localhost:3000`. The Next.js application lives in `web/`. Run `npm run lint`, `npm run typecheck`, or `npm run build` from the repo root.
 
 ## Project docs
 

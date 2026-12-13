@@ -1,15 +1,15 @@
 {
   "name": "bitelog",
   "private": true,
-  "packageManager": "pnpm@10.34.10",
+  "workspaces": ["web"],
   "engines": {
     "node": "^22.13.0 || >=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @bitelog/web dev",
-    "build": "pnpm --filter @bitelog/web build",
-    "start": "pnpm --filter @bitelog/web start",
-    "lint": "pnpm --filter @bitelog/web lint",
-    "typecheck": "pnpm --filter @bitelog/web typecheck"
+    "dev": "npm run dev --workspace web --",
+    "build": "npm run build --workspace web --",
+    "start": "npm run start --workspace web --",
+    "lint": "npm run lint --workspace web --",
+    "typecheck": "npm run typecheck --workspace web --"
   }
 }
