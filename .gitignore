@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+.next/
+out/
+coverage/
+next-env.d.ts
+.vercel/
+*.tsbuildinfo
+.env*
+!.env.example

@@ -1,0 +1,15 @@
+{
+  "name": "bitelog",
+  "private": true,
+  "workspaces": ["web"],
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace web --",
+    "build": "npm run build --workspace web --",
+    "start": "npm run start --workspace web --",
+    "lint": "npm run lint --workspace web --",
+    "typecheck": "npm run typecheck --workspace web --"
+  }
+}

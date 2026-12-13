@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131512">
+<title>BiteLog — Nutrition diary</title>
+<style>
+:root{color-scheme:dark;--bg:#131512;--surface:#1b1e18;--raised:#23271f;--line:#353b30;--text:#f4f5eb;--muted:#b1b8a6;--lime:#d5fa86;--ink:#171f0e;--over:#ffb69f;--radius:28px;--fast:140ms;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;color:var(--text);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);line-height:1.45}button,input,select{font:inherit}button,select{cursor:pointer}button,a,input,select{-webkit-tap-highlight-color:transparent}button,a{touch-action:manipulation}button{color:inherit}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--lime);outline-offset:3px}button:disabled{cursor:default;opacity:.45}h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.08}h1{font-size:clamp(2.2rem,5vw,3.25rem);font-weight:650;letter-spacing:-.065em}h2{font-size:1.18rem;letter-spacing:-.03em;font-weight:650}h3{font-size:1rem;font-weight:620}.ico{width:20px;height:20px;flex:none;vertical-align:middle}.muted{color:var(--muted)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.skip{position:fixed;z-index:5;top:12px;left:12px;padding:12px;background:var(--lime);color:var(--ink);transform:translateY(-150%)}.skip:focus{transform:none}
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);max-width:1456px;margin:auto;min-height:100dvh}.rail{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:48px;padding:40px 24px;border-right:1px solid var(--line)}.brand{display:inline-flex;align-items:center;gap:12px;font-size:1.16rem;font-weight:680;letter-spacing:-.055em}.mark{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:12px;background:var(--lime);color:var(--ink)}.mark .ico{width:21px;height:21px}.rail nav{display:grid;gap:8px}.nav-link{min-height:48px;display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;color:var(--muted);font-size:.92rem;transition:background var(--fast),color var(--fast)}.nav-link:hover{background:var(--raised);color:var(--text)}.nav-link[aria-current="page"]{background:#2a3222;color:var(--lime)}.mobile-brand,.dock{display:none}.main{width:100%;min-width:0;max-width:1184px;margin-inline:auto;padding:44px clamp(24px,4vw,64px) 64px}.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px}.date-line{display:block;margin-top:8px;font-size:.9rem;color:var(--muted)}.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.glass{background:rgba(38,43,33,.88);border:1px solid #464e3e;box-shadow:inset 0 1px 0 #f4f5eb17;-webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15)}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--raised);font-weight:590;font-size:.9rem;white-space:nowrap;transition:background var(--fast),transform var(--fast),color var(--fast)}.btn:not(:disabled):hover{background:#30382a}.btn:not(:disabled):active{transform:scale(.98)}.btn.primary{background:var(--lime);border-color:transparent;color:var(--ink)}.btn.primary:not(:disabled):hover{background:#e0ffa5}.btn.icon{width:44px;padding:0}.btn.quiet{background:transparent}.btn.danger{color:var(--over)}.date-step{display:flex;align-items:center;border-radius:999px;padding:0 2px}.date-step button{border:0;background:transparent;border-radius:999px}.date-step .date-now{padding-inline:10px}.day-picker{display:flex;align-items:center;position:relative;border-radius:999px;color:var(--text)}.day-picker>.ico{position:absolute;left:12px;color:var(--lime);pointer-events:none;width:17px;height:17px}.day-picker select{height:44px;padding:0 31px 0 37px;border:0;border-radius:inherit;background:transparent;color:inherit;appearance:none;font-size:.875rem;font-weight:590}.day-picker>.down{left:auto;right:11px;color:var(--muted);width:14px;height:14px}select option{background:var(--raised);color:var(--text)}
+.overview{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);gap:16px}.panel{min-width:0;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}.energy{background:#1d2218}.panel-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:20px}.panel-title .muted{font-size:.8rem}.energy-body{display:flex;align-items:center;gap:clamp(15px,2.5vw,36px);min-width:0}.gauge{position:relative;isolation:isolate;flex:0 0 auto;display:grid;place-items:center;width:clamp(152px,17vw,224px);aspect-ratio:1;border-radius:50%;--ring-color:var(--lime);--progress:0%}.gauge::before,.gauge::after{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1}.gauge::before{background:repeating-conic-gradient(from -1deg,#899775 0deg 1.3deg,transparent 1.3deg 6deg);opacity:.55;mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}.gauge::after{inset:10px;background:conic-gradient(var(--ring-color) var(--progress),#353f2d 0);mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px))}.gauge.over{--ring-color:var(--over)}.gauge-copy{text-align:center;display:grid;gap:4px}.gauge-copy strong{font-size:clamp(2.05rem,4.65vw,3.8rem);letter-spacing:-.075em;line-height:1;font-weight:670}.gauge-copy small{font-size:.8rem;color:var(--muted)}.gauge.over small{color:var(--over)}.energy-stats{display:grid;gap:16px;min-width:0;margin:0}.energy-stats div{display:grid;gap:2px}.energy-stats dt{font-size:.8125rem;color:var(--muted)}.energy-stats dd{margin:0;white-space:nowrap;font-size:1.1rem;letter-spacing:-.03em;font-weight:630}.energy-stats dd span{font-size:.74rem;font-weight:500;color:var(--muted)}.macro-list{display:grid;gap:15px}.macro{min-width:0}.macro-top,.macro-bottom{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.macro-top{font-size:.9rem;font-weight:590}.macro-top span:last-child{font-size:.8rem;font-weight:460;color:var(--muted);white-space:nowrap}.track{height:6px;border-radius:6px;background:#3b4434;margin:6px 0 3px;overflow:hidden}.track span{display:block;height:100%;background:var(--bar,var(--lime));border-radius:inherit}.macro-bottom{justify-content:flex-end;font-size:.76rem;color:var(--muted)}.macro-bottom .over{color:var(--over)}
+.section-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:28px 0 12px}.section-bar>div{display:grid;gap:4px}.section-bar p{color:var(--muted);font-size:.8125rem}.log-cta{min-height:48px;padding-inline:18px}.rows{overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:22px}.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto 16px;align-items:center;text-align:left;gap:12px;min-height:64px;width:100%;padding:10px 16px;border:0;background:transparent;transition:background var(--fast)}.row+.row{border-top:1px solid var(--line)}.row:hover,.row:focus-visible{background:var(--raised)}.row:focus-visible{outline-offset:-3px}.row .row-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:13px;background:#2d3626;color:var(--lime)}.row-icon .ico{width:19px;height:19px}.row-name{min-width:0;overflow-wrap:anywhere;font-weight:600;font-size:.94rem}.row-name small{display:block;margin-top:2px;color:var(--muted);font-weight:450;font-size:.77rem}.row-number{white-space:nowrap;text-align:right;font-size:.94rem;font-weight:610}.row-number small{font-size:.72rem;color:var(--muted);font-weight:500}.row>.ico:last-child{width:16px;height:16px;color:var(--muted)}.empty{padding:24px;color:var(--muted);font-size:.92rem}.filters{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}.search{flex:1;display:flex;align-items:center;gap:9px;padding:0 12px;min-height:48px;background:var(--raised);border:1px solid var(--line);border-radius:14px;color:var(--muted)}.search:focus-within{outline:2px solid var(--lime);outline-offset:2px}.search input{border:0;background:transparent;color:var(--text);min-width:0;width:100%;padding:8px 0;outline:0}.search input:focus-visible{outline:0}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:12px}.form-grid .wide{grid-column:1/-1}.field{display:grid;align-content:start;gap:5px;min-width:0;font-size:.82rem;color:var(--muted)}.field input,.field select{min-width:0;width:100%;min-height:45px;padding:8px 10px;color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:12px;font-size:1rem}.form-stack{display:grid;gap:16px}.form-stack .panel h2{margin:0 0 16px}.error{color:var(--over);font-size:.85rem}.error:empty{display:none}.note{color:var(--muted);font-size:.86rem}.form-actions{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}.form-actions .right{margin-left:auto}.form-actions .danger{margin-right:auto}
+dialog{position:fixed;inset:0;width:min(520px,calc(100% - 32px));max-height:calc(100dvh - 48px);margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;color:var(--text);background:#20251c;border:1px solid #4e5646;border-radius:28px;box-shadow:0 24px 80px #0008}.sheet-content{padding:20px 24px 24px;display:grid;gap:16px}.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.sheet-head h2{font-size:1.45rem}.handle{display:none}dialog::backdrop{background:#080a07b0;backdrop-filter:blur(4px)}body.sheet-open{overflow:hidden}.sheet-list{max-height:min(44dvh,360px);overflow:auto}.sheet-list .row{padding-inline:10px}.sheet-list .row-number{font-size:.83rem}.sheet-totals{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;background:#2b3423;border:1px solid #414c37;border-radius:14px;font-size:.84rem;color:var(--muted)}.sheet-totals strong{color:var(--text);white-space:nowrap}.sheet-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}.sheet-actions .primary{flex:1}.notice{position:fixed;z-index:4;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);padding:8px 12px 8px 16px;border-radius:16px;font-size:.88rem}.notice[hidden]{display:none}.notice button{background:transparent;border:0;color:var(--lime);min-height:44px;padding:0 8px}
+@media(max-width:1050px){.shell{grid-template-columns:174px minmax(0,1fr)}.rail{padding-inline:16px}.main{padding-inline:28px}.panel{padding:20px}.energy-body{gap:16px}}
+@media(max-width:870px){.shell{display:block;min-height:0}.rail{display:none}.mobile-brand{display:flex;margin-bottom:20px}.mobile-brand .mark{width:30px;height:30px;border-radius:10px}.mobile-brand .mark .ico{width:18px;height:18px}.mobile-brand .brand{gap:8px;font-size:1rem}.main{max-width:712px;padding:20px max(18px,env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}.dock{position:fixed;z-index:3;inset:auto max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;width:auto;max-width:434px;margin:auto;padding:5px;border-radius:24px}.dock .nav-link{padding:4px 2px;min-width:0;min-height:49px;gap:2px;justify-content:center;flex-direction:column;font-size:.72rem}.dock .ico{width:19px;height:19px}.dock .nav-link[aria-current="page"]{background:#354127}.notice{bottom:calc(78px + env(safe-area-inset-bottom))}}
+@media(max-width:620px){.overview{grid-template-columns:minmax(0,1fr);gap:10px}.page-head{margin-bottom:15px;align-items:flex-start}.page-head.has-date{display:grid;grid-template-columns:minmax(0,1fr)}.page-head.has-date .tools{justify-content:space-between}.mobile-brand{margin-bottom:15px}.date-line{margin-top:3px}.panel{border-radius:24px;padding:15px}.panel-title{margin-bottom:12px}.energy-body{gap:20px}.gauge{width:140px}.gauge::after{inset:8px}.gauge-copy strong{font-size:2.42rem}.energy-stats{gap:10px}.macro-list{gap:10px}.macro-panel .panel-title{margin-bottom:9px}.track{margin-top:4px}.section-bar{margin:16px 0 10px}.log-cta{padding-inline:12px}.row{grid-template-columns:36px minmax(0,1fr) auto 12px;gap:8px;padding-inline:10px}.row .row-icon{width:36px;height:36px}.row>.ico:last-child{width:12px}.filters{gap:8px}.filters .btn{padding-inline:9px}.notice{width:max-content}dialog{inset:auto 0 0;width:100%;max-width:none;max-height:94dvh;margin:0;border-radius:26px 26px 0 0;border-bottom:0}.sheet-content{padding:7px 16px max(16px,env(safe-area-inset-bottom))}.handle{display:block;width:36px;height:4px;background:#a5b19b;border-radius:4px;margin:0 auto -7px;opacity:.55}}
+@media(max-width:360px){.main{padding-top:14px;padding-inline:12px}.mobile-brand{margin-bottom:10px}.page-head{gap:10px;margin-bottom:12px}.panel{padding:12px}.macro-list{gap:8px}.section-bar{margin-top:12px}.date-step .date-now{padding-inline:4px}.day-picker select{padding-inline:28px 22px;font-size:.78rem}.day-picker>.ico{left:8px;width:15px}.day-picker>.down{left:auto;right:7px;width:12px}.energy-body{gap:13px}.gauge{width:128px}.gauge-copy strong{font-size:2.1rem}.row-name{font-size:.87rem}.btn{font-size:.84rem}.tools{gap:4px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.glass{background:#272d23;backdrop-filter:none}dialog::backdrop{backdrop-filter:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="rail" id="rail"></aside>
+  <main class="main" id="content" tabindex="-1"></main>
+</div>
+<nav class="dock glass" aria-label="Mobile navigation" id="dock"></nav>
+<dialog aria-labelledby="sheet-title" id="sheet"></dialog>
+<div class="notice glass" id="notice" hidden><span role="status" id="message"></span><button type="button" id="undo" hidden>Undo</button></div>
+<script>
+(() => {
+  'use strict';
+  const $ = (selector, scope = document) => scope.querySelector(selector);
+  const main = $('#content');
+  const sheet = $('#sheet');
+  const storageKey = 'bitelog-ios27-prototype-v1';
+  const dates = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const longDate = new Intl.DateTimeFormat('en', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+  const shortDate = new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+  const displayNumber = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
+  const format = value => displayNumber.format(value);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const unitLabel = { g: 'g', piece: 'pc', serving: 'serving' };
+  const metrics = [['p','Protein','#c7e7a1'],['c','Carbs','#a4c5d8'],['f','Fat','#dfbb8c']];
+  const categories = ['Breakfast','Lunch','Dinner','Snack'];
+  const tabs = [['today','Today','today'],['diary','Diary','diary'],['foods','Foods','foods'],['settings','Settings','settings']];
+  const glyphs = {
+    mark:'<path d="M6 3v7a2 2 0 0 0 4 0V3M8 3v18M18 21V3c-3 2-4 5-4 8h4"/>',
+    today:'<circle cx="12" cy="12" r="9"/><path d="M12 3v4m9 5h-4m-5 0 3-3"/>',
+    diary:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8m-8 4h8m-8 4h5"/>',
+    foods:'<path d="M4 10h16a8 8 0 0 1-16 0Zm2-4h12M9 3h6"/>',
+    settings:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.3" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="2.3" fill="currentColor" stroke="none"/><circle cx="10" cy="18" r="2.3" fill="currentColor" stroke="none"/>',
+    left:'<path d="m14 6-6 6 6 6"/>',right:'<path d="m10 6 6 6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',
+    day:'<path d="m13 2-8 12h7l-1 8 8-12h-7l1-8Z"/>',rest:'<path d="M20.4 15.1A8.5 8.5 0 0 1 8.9 3.6 8.5 8.5 0 1 0 20.4 15.1Z"/>',
+    search:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>',
+    download:'<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
+    egg:'<path d="M19 14a7 7 0 1 1-14 0c0-4 3.3-10 7-10s7 6 7 10Z"/>',
+    fish:'<path d="M16 12c-2-4-6-5-11-2l-2 2 2 2c5 3 9 2 11-2Zm0 0 5-4v8l-5-4Z"/><path d="M8 12h.1"/>',
+    shake:'<path d="M7 6h10l-1 15H8L7 6Zm-1 0h12M10 3h4M10 12h4"/>'
+  };
+  const icon = (name, className = '') => `<svg class="ico ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name] ?? glyphs.foods}</svg>`;
+  function today() {
+    const parts = Object.fromEntries(dates.formatToParts(new Date()).map(({type,value}) => [type,value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
+  function step(day, delta) {
+    const date = new Date(`${day}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + delta);
+    return date.toISOString().slice(0,10);
+  }
+  function newId() { return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`; }
+  const defaults = {
+    training:{ kcal:2250,p:153,c:287,f:53,tdee:2250 },
+    rest:{ kcal:2049,p:153,c:240,f:53,tdee:2049 },
+    bmr:1800,steps:4000
+  };
+  const sample = (id,name,aliases,iconName,amount,unit,kcal,p,c,f,meta = {}) => ({id,name,aliases,iconName,amount,unit,kcal,p,c,f,source:'Prototype sample',...meta});
+  const library = [
+    sample('rice','Cooked white rice','ข้าวสุก ข้าว ข้าวสวย','foods',100,'g',130,2.5,28.5,.5,{weight:'Cooked',gramsPerServing:150}),
+    sample('eggs','Eggs','ไข่ ไข่ไก่ egg','egg',1,'piece',80,7,1/3,17/3,{gramsPerPiece:50}),
+    sample('fish','Pangasius','ปลาดอลลี่ ปลาสวาย ปลา','fish',100,'g',90,16,0,3,{weight:'Raw'}),
+    sample('soy','Soy protein','BAAM โปรตีน เวย์ ถั่วเหลือง','shake',40,'g',150,29,4,2,{brand:'BAAM',gramsPerServing:40}),
+    sample('banana','Banana','กล้วย กล้วยหอม','foods',1,'piece',105,1.3,27,.4,{gramsPerPiece:118}),
+    sample('yoghurt','Greek yoghurt','โยเกิร์ต กรีกโยเกิร์ต yogurt','foods',100,'g',90,10,5,3,{gramsPerServing:150}),
+    sample('tuna','Tuna in spring water','ทูน่า ปลากระป๋อง','fish',1,'serving',120,26,0,1)
+  ];
+  function grams(food, unit) {
+    return unit === 'g' ? 1 : unit === 'piece' ? food.gramsPerPiece : food.gramsPerServing;
+  }
+  function nutrients(food, amount, unit) {
+    const factor = unit === food.unit ? amount / food.amount : amount * grams(food, unit) / (food.amount * grams(food, food.unit));
+    if (!(factor > 0) || !Number.isFinite(factor)) return null;
+    const result = Object.fromEntries(['kcal','p','c','f'].map(key => [key, food[key] * factor]));
+    return Object.values(result).every(Number.isFinite) ? result : null;
+  }
+  function entry(food, amount, unit, meal, id = newId()) {
+    return {id,food:{...food},amount,unit,meal,totals:nutrients(food,amount,unit)};
+  }
+  function initial() {
+    const now = today();
+    const [rice,eggs,fish,soy,banana,yoghurt,tuna] = library;
+    return {
+      settings: structuredClone(defaults), foods: structuredClone(library), days: {
+        [now]: { type:'training', target:{...defaults.training}, entries:[entry(rice,200,'g','Lunch'),entry(eggs,3,'piece','Breakfast'),entry(fish,200,'g','Lunch'),entry(soy,40,'g','Snack')] },
+        [step(now,-1)]: { type:'rest', target:{...defaults.rest}, entries:[entry(yoghurt,150,'g','Breakfast'),entry(banana,1,'piece','Breakfast'),entry(rice,250,'g','Lunch'),entry(tuna,1,'serving','Dinner')] }
+      }
+    };
+  }
+  function load() {
+    try { const saved = JSON.parse(localStorage.getItem(storageKey)); if (saved?.settings && Array.isArray(saved.foods) && saved.days) return saved; } catch {}
+    return initial();
+  }
+  let data = load();
+  let selected = today();
+  let screen = 'today';
+  let opener;
+  let noticeTimer;
+  let undoAction;
+  let activeEntry;
+  function persist() { try { localStorage.setItem(storageKey,JSON.stringify(data)); return true; } catch { return false; } }
+  function sync(message, undo) { const saved = persist(); render(); notify(saved ? message : `${message} · This session only`,undo); }
+  function day(create = false) {
+    if (create) data.days[selected] ??= { type:null,target:null,entries:[] };
+    return data.days[selected] ?? { type:null,target:null,entries:[] };
+  }
+  function totals(rows) {
+    return rows.reduce((sum,row) => {
+      for (const key of Object.keys(sum)) sum[key] += row.totals[key];
+      return sum;
+    }, {kcal:0,p:0,c:0,f:0});
+  }
+  function notify(message, undo) {
+    clearTimeout(noticeTimer);
+    undoAction = undo;
+    $('#notice').hidden = false;
+    $('#message').textContent = message;
+    $('#undo').hidden = !undo;
+    noticeTimer = setTimeout(() => { $('#notice').hidden = true; undoAction = null; }, undo ? 8500 : 4200);
+  }
+  function brand() { return `<a class="brand" href="#today"><span class="mark">${icon('mark')}</span>BiteLog</a>`; }
+  function nav() {
+    return tabs.map(([id,label,glyph]) => `<a class="nav-link" href="#${id}" ${id === screen ? 'aria-current="page"' : ''}>${icon(glyph)}<span>${label}</span></a>`).join('');
+  }
+  function action(label, name, glyph, className = '') {
+    return `<button class="btn ${className}" type="button" data-action="${name}">${glyph ? icon(glyph) : ''}${label}</button>`;
+  }
+  function iconButton(label, name, glyph) {
+    return `<button class="btn icon" type="button" aria-label="${label}" data-action="${name}">${icon(glyph)}</button>`;
+  }
+  function header(title, hasDate = false) {
+    const type = day().type;
+    const date = new Date(`${selected}T12:00:00Z`);
+    return `<header class="page-head ${hasDate ? 'has-date' : ''}"><div><h1>${title}</h1>${hasDate ? `<time class="date-line" datetime="${selected}">${longDate.format(date)}</time>` : ''}</div>
+      ${hasDate ? `<div class="tools"><div class="date-step glass" aria-label="Diary date">${iconButton('Previous day','prev','left')}${action(selected === today() ? 'Today' : shortDate.format(date),'now',null,'date-now')}${iconButton('Next day','next','right')}</div>
+      <label class="day-picker glass">${icon(type === 'rest' ? 'rest' : 'day')}<span class="sr">Day type</span><select id="day-type"><option value="" disabled ${type ? '' : 'selected'}>Day type</option><option value="training" ${type === 'training' ? 'selected' : ''}>Training day</option><option value="rest" ${type === 'rest' ? 'selected' : ''}>Rest day</option></select>${icon('down','down')}</label></div>` : ''}</header>`;
+  }
+  function progress(value,goal) { return goal > 0 ? Math.min(100,value / goal * 100) : 0; }
+  function overview() {
+    const {entries,target} = day();
+    const sum = totals(entries);
+    const left = target ? target.kcal - sum.kcal : null;
+    return `<div class="overview"><section class="panel energy" aria-labelledby="energy-title"><div class="panel-title"><h2 id="energy-title">Calories</h2></div><div class="energy-body">
+      <div class="gauge ${left < 0 ? 'over' : ''}" style="--progress:${progress(sum.kcal,target?.kcal)}%"><div class="gauge-copy"><strong>${left === null ? '—' : format(Math.abs(left))}</strong><small>${left === null ? 'Set a day type' : left < 0 ? 'kcal over' : 'kcal remaining'}</small></div></div>
+      <dl class="energy-stats"><div><dt>Consumed</dt><dd>${format(sum.kcal)} <span>kcal</span></dd></div><div><dt>Daily target</dt><dd>${target ? `${format(target.kcal)} <span>kcal</span>` : '—'}</dd></div></dl></div></section>
+      <section class="panel macro-panel" aria-labelledby="macro-title"><div class="panel-title"><h2 id="macro-title">Macros</h2></div><div class="macro-list">${metrics.map(([key,label,color]) => {
+        const remaining = target ? target[key] - sum[key] : null;
+        return `<div class="macro"><div class="macro-top"><span>${label}</span><span>${format(sum[key])}${target ? ` / ${format(target[key])}` : ''} g</span></div><div class="track" aria-hidden="true"><span style="width:${progress(sum[key],target?.[key])}%;--bar:${color}"></span></div><div class="macro-bottom"><span class="${remaining < 0 ? 'over' : ''}">${remaining === null ? 'No target set' : `${format(Math.abs(remaining))} g ${remaining < 0 ? 'over' : 'left'}`}</span></div></div>`;
+      }).join('')}</div></section></div>`;
+  }
+  function row({name,detail,calories,glyph,id}, intent) {
+    return `<button type="button" class="row" data-action="${intent}" data-id="${esc(id)}"><span class="row-icon">${icon(glyph)}</span><span class="row-name">${esc(name)}<small>${esc(detail)}</small></span><span class="row-number">${format(calories)} <small>kcal</small></span>${icon('right')}</button>`;
+  }
+  const basis = food => `${format(food.amount)} ${unitLabel[food.unit]}`;
+  const displayName = food => [food.brand,food.name].filter(Boolean).join(' ');
+  function mealRows() {
+    const items = day().entries;
+    if (!items.length) return `<p class="empty">No meals logged for this day.</p>`;
+    return items.map(item => row({name:displayName(item.food),detail:[`${format(item.amount)} ${unitLabel[item.unit]}`,item.food.weight,item.meal].filter(Boolean).join(' · '),calories:item.totals.kcal,glyph:item.food.iconName,id:item.id},'edit-entry')).join('');
+  }
+  function diary() {
+    const count = day().entries.length;
+    return `<div class="section-bar"><div><h2>Meals</h2><p>${count} ${count === 1 ? 'entry' : 'entries'}</p></div><div class="tools">${screen === 'diary' ? action('Export','export','download','quiet') : ''}${action('Log food','log','plus','primary log-cta')}</div></div><div class="rows">${mealRows()}</div>`;
+  }
+  function foodList(query = '', intent = 'food-details') {
+    const match = query.trim().toLocaleLowerCase();
+    const foods = data.foods.filter(food => [food.name,food.aliases,food.brand].join(' ').toLocaleLowerCase().includes(match));
+    return foods.map(food => row({name:displayName(food),detail:[`Per ${basis(food)}`,food.weight].filter(Boolean).join(' · '),calories:food.kcal,glyph:food.iconName,id:food.id},intent)).join('') || `<p class="empty">No matching foods.</p>`;
+  }
+  function search(id, label) { return `<label class="search">${icon('search')}<span class="sr">${label}</span><input type="search" id="${id}" placeholder="${label}" autocomplete="off"></label>`; }
+  function field(name,label,value = '',type = 'number',constraints = 'min="0" step="any"') {
+    return `<label class="field"><span>${label}</span><input name="${name}" type="${type}" value="${esc(value)}" ${type === 'number' ? `inputmode="decimal" ${constraints}` : ''}></label>`;
+  }
+  function targets(type,label) {
+    const values = data.settings[type];
+    return `<section class="panel"><h2>${label}</h2><div class="form-grid">${[['kcal','Calories (kcal)'],['p','Protein (g)'],['c','Carbs (g)'],['f','Fat (g)'],['tdee','Reference TDEE (kcal)']].map(([key,text]) => field(`${type}-${key}`,text,values[key],'number','required min="0" step="any"')).join('')}</div></section>`;
+  }
+  function render() {
+    $('#rail').innerHTML = `${brand()}<nav aria-label="Main navigation">${nav()}</nav>`;
+    $('#dock').innerHTML = nav();
+    let content;
+    if (screen === 'foods') content = `${header('Foods')}<div class="filters">${search('food-search','Search foods')}${action('Add food','new-food','plus','primary')}</div><div class="rows" id="foods-list">${foodList()}</div>`;
+    else if (screen === 'settings') content = `${header('Settings')}<form id="targets" class="form-stack">${targets('training','Training day')}${targets('rest','Rest day')}<section class="panel"><h2>Activity reference</h2><div class="form-grid">${field('bmr','Estimated BMR (kcal)',data.settings.bmr,'number','required min="0" step="any"')}${field('steps','Baseline steps',data.settings.steps,'number','required min="0" step="1"')}</div></section><div class="form-actions"><p class="note">Saved targets apply when a day type is selected.</p><button class="btn primary right">Save settings</button></div></form>`;
+    else content = `${header(screen === 'diary' ? 'Diary' : selected === today() ? 'Today' : 'Daily log',true)}${overview()}${diary()}`;
+    main.innerHTML = `<div class="mobile-brand">${brand()}</div>${content}`;
+  }
+  function route() {
+    screen = tabs.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+    render();
+  }
+  function open(title, content) {
+    if (!sheet.open) opener = document.activeElement;
+    sheet.innerHTML = `<div class="sheet-content"><div class="handle" aria-hidden="true"></div><header class="sheet-head"><h2 id="sheet-title" tabindex="-1">${esc(title)}</h2>${iconButton('Close','close','close')}</header>${content}</div>`;
+    if (!sheet.open) { sheet.showModal(); document.body.classList.add('sheet-open'); }
+    $('#sheet-title',sheet).focus({preventScroll:true});
+    sheet.scrollTop = 0;
+  }
+  function logSheet() {
+    open('Log food',`<p class="note">${longDate.format(new Date(`${selected}T12:00:00Z`))}</p>${search('log-search','Search Thai or English')}<div class="rows sheet-list" id="log-list">${foodList('','pick-food')}</div><div class="sheet-actions">${action('Enter food manually','manual',null,'quiet')}</div>`);
+  }
+  function unitOptions(units,current) {
+    return units.map(unit => `<option value="${unit}" ${unit === current ? 'selected' : ''}>${{g:'Grams',piece:'Pieces',serving:'Servings'}[unit]}</option>`).join('');
+  }
+  function mealOptions(current) { return categories.map(item => `<option ${item === current ? 'selected' : ''}>${item}</option>`).join(''); }
+  function entryForm(food,item) {
+    activeEntry = {food,item};
+    const amount = item?.amount ?? food.amount;
+    const unit = item?.unit ?? food.unit;
+    const supported = Object.keys(unitLabel).filter(key => nutrients(food,1,key));
+    open(item ? 'Edit entry' : displayName(food),`<p class="note">${shortDate.format(new Date(`${selected}T12:00:00Z`))} · ${format(food.kcal)} kcal per ${basis(food)} · ${esc(food.source)}</p><form id="entry-form" class="form-stack"><div class="form-grid">
+      ${field('amount','Quantity',amount,'number','required min="0.01" step="any"')}<label class="field"><span>Unit</span><select name="unit">${unitOptions(supported,unit)}</select></label><label class="field wide"><span>Meal</span><select name="meal">${mealOptions(item?.meal ?? 'Lunch')}</select></label></div>
+      <div class="sheet-totals" id="entry-totals" aria-live="polite"></div><p class="error" role="alert"></p><div class="form-actions">${item ? action('Remove','remove-entry',null,'quiet danger') : action('Back','log',null,'quiet')}<button class="btn primary right">${item ? 'Save changes' : 'Add to diary'}</button></div></form>`);
+    entryPreview();
+  }
+  function foodForm(mode, food = null, item = null) {
+    activeEntry = {food,item,mode};
+    const creating = mode === 'library';
+    const title = creating ? food ? 'Edit saved food' : 'Add saved food' : item ? 'Edit manual entry' : 'Enter food manually';
+    open(title,`${creating ? '' : '<p class="note">Enter the nutrition values for the quantity below.</p>'}<form id="food-form" class="form-stack"><div class="form-grid"><div class="wide">${field('name','Food name',food?.name,'text')}</div>
+      ${creating ? `${field('brand','Brand',food?.brand,'text')}${field('aliases','Other names',food?.aliases,'text')}<label class="field"><span>Weight state</span><select name="weight"><option value="">Unspecified</option><option ${food?.weight === 'Raw' ? 'selected' : ''}>Raw</option><option ${food?.weight === 'Cooked' ? 'selected' : ''}>Cooked</option></select></label>${field('source','Nutrition source',food?.source,'text')}` : ''}
+      ${field('amount',creating ? 'Reference quantity' : 'Quantity',item?.amount ?? food?.amount,'number','required min="0.01" step="any"')}<label class="field"><span>Unit</span><select name="unit">${unitOptions(Object.keys(unitLabel),item?.unit ?? food?.unit ?? 'g')}</select></label>
+      ${[['kcal','Calories (kcal)'],['p','Protein (g)'],['c','Carbs (g)'],['f','Fat (g)']].map(([key,label]) => field(key,label,item?.totals[key] ?? food?.[key],'number','required min="0" step="any"')).join('')}
+      ${creating ? '' : `<label class="field wide"><span>Meal</span><select name="meal">${mealOptions(item?.meal ?? 'Lunch')}</select></label>`}</div><p class="error" role="alert"></p><div class="form-actions">${item ? action('Remove','remove-entry',null,'quiet danger') : creating ? '' : action('Back','log',null,'quiet')}<button class="btn primary right">${creating ? 'Save food' : item ? 'Save changes' : 'Add to diary'}</button></div></form>`);
+    sheet.querySelector('input[name="name"]').required = true;
+  }
+  function foodDetails(food) {
+    activeEntry = {food,item:null};
+    open(displayName(food),`<p class="note">Per ${basis(food)}${food.weight ? ` · ${esc(food.weight)} weight` : ''} · ${esc(food.source)}</p><div class="sheet-totals"><strong>${format(food.kcal)} kcal</strong><span>${metrics.map(([key,label]) => `${label} ${format(food[key])} g`).join(' · ')}</span></div><div class="sheet-actions">${action('Edit food','edit-food',null,'quiet')}${action('Log food','log-saved','plus','primary')}</div>`);
+  }
+  function entryPreview() {
+    const form = $('#entry-form',sheet);
+    if (!form) return;
+    const fields = new FormData(form);
+    const result = nutrients(activeEntry.food,Number(fields.get('amount')),fields.get('unit'));
+    $('#entry-totals',sheet).innerHTML = result ? `<strong>${format(result.kcal)} kcal</strong><span>${metrics.map(([key,label]) => `${label} ${format(result[key])} g`).join(' · ')}</span>` : '<span>Enter a quantity to see the totals.</span>';
+  }
+  function saveEntry(item,prior) {
+    const rows = day(true).entries;
+    if (prior) rows[rows.findIndex(row => row.id === prior.id)] = item;
+    else rows.push(item);
+    sheet.close();
+    sync(prior ? 'Entry updated' : screen === 'foods' ? `Logged for ${shortDate.format(new Date(`${selected}T12:00:00Z`))}` : 'Food logged');
+  }
+  function removeEntry() {
+    const date = selected;
+    const {item} = activeEntry;
+    const rows = day().entries;
+    const index = rows.findIndex(row => row.id === item.id);
+    if (index < 0) return;
+    rows.splice(index,1);
+    sheet.close();
+    sync('Entry removed',() => { data.days[date].entries.splice(index,0,item); sync('Entry restored'); });
+  }
+  function download(type) {
+    const current = day();
+    let content = JSON.stringify({date:selected,dayType:current.type,targets:current.target,entries:current.entries},null,2);
+    if (type === 'csv') {
+      const quote = value => {
+        const text = String(value ?? '');
+        return `"${(/^[\s]*[=+\-@]/.test(text) ? "'" + text : text).replaceAll('"','""')}"`;
+      };
+      content = '\uFEFF' + [['Date','Food','Amount','Unit','Meal','Calories','Protein','Carbs','Fat'],...current.entries.map(item => [selected,displayName(item.food),item.amount,item.unit,item.meal,item.totals.kcal,item.totals.p,item.totals.c,item.totals.f])].map(fields => fields.map(quote).join(',')).join('\r\n');
+    }
+    const url = URL.createObjectURL(new Blob([content],{type:type === 'csv' ? 'text/csv;charset=utf-8' : 'application/json'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `bitelog-${selected}.${type}`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url),1000);
+    sheet.close();
+  }
+  document.addEventListener('click',event => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const {action: intent,id} = button.dataset;
+    if (['prev','next','now'].includes(intent)) {
+      selected = intent === 'now' ? today() : step(selected,intent === 'prev' ? -1 : 1);
+      render();
+      $(`[data-action="${intent}"]`,main)?.focus({preventScroll:true});
+    } else if (intent === 'log') logSheet();
+    else if (intent === 'manual') foodForm('manual');
+    else if (intent === 'pick-food') entryForm(data.foods.find(food => food.id === id));
+    else if (intent === 'food-details') foodDetails(data.foods.find(food => food.id === id));
+    else if (intent === 'log-saved') entryForm(activeEntry.food);
+    else if (intent === 'new-food') foodForm('library');
+    else if (intent === 'edit-food') foodForm('library',activeEntry.food);
+    else if (intent === 'edit-entry') {
+      const item = day().entries.find(row => row.id === id);
+      if (item.food.id) entryForm(item.food,item); else foodForm('manual',item.food,item);
+    } else if (intent === 'remove-entry') removeEntry();
+    else if (intent === 'close') sheet.close();
+    else if (intent === 'export') open('Export diary',`<p class="note">Download entries for ${shortDate.format(new Date(`${selected}T12:00:00Z`))}.</p><div class="sheet-actions">${action('Download CSV','csv','download','quiet')}${action('Download JSON','json','download','primary')}</div>`);
+    else if (intent === 'csv' || intent === 'json') download(intent);
+  });
+  document.addEventListener('change',event => {
+    if (event.target.id !== 'day-type') return;
+    const type = event.target.value;
+    const active = day(true);
+    active.type = type;
+    active.target = {...data.settings[type]};
+    sync(type === 'training' ? 'Training day selected' : 'Rest day selected');
+    $('#day-type').focus({preventScroll:true});
+  });
+  document.addEventListener('input',event => {
+    if (event.target.id === 'food-search') $('#foods-list').innerHTML = foodList(event.target.value);
+    if (event.target.id === 'log-search') $('#log-list').innerHTML = foodList(event.target.value,'pick-food');
+    if (event.target.closest('#entry-form')) entryPreview();
+  });
+  document.addEventListener('submit',event => {
+    const form = event.target;
+    if (!['targets','entry-form','food-form'].includes(form.id)) return;
+    event.preventDefault();
+    const values = new FormData(form);
+    const number = key => Number(values.get(key));
+    const text = key => String(values.get(key) ?? '').trim();
+    if (form.id === 'targets') {
+      for (const type of ['training','rest']) {
+        for (const key of ['kcal','p','c','f','tdee']) data.settings[type][key] = number(`${type}-${key}`);
+      }
+      data.settings.bmr = number('bmr');
+      data.settings.steps = number('steps');
+      sync('Settings saved');
+    } else if (form.id === 'entry-form') {
+      const {food,item} = activeEntry;
+      const next = entry(food,number('amount'),text('unit'),text('meal'),item?.id);
+      if (!next.totals) { $('.error',form).textContent = 'Enter a valid quantity for this food.'; return; }
+      saveEntry(next,item);
+    } else {
+      const {food,item,mode} = activeEntry;
+      if (!text('name')) { $('.error',form).textContent = 'Enter a food name.'; return; }
+      const draft = {...food,name:text('name'),amount:number('amount'),unit:text('unit'),kcal:number('kcal'),p:number('p'),c:number('c'),f:number('f')};
+      if (mode === 'library') {
+        Object.assign(draft,{id:food?.id ?? newId(),brand:text('brand'),aliases:text('aliases'),weight:text('weight'),source:text('source') || 'User entry',iconName:food?.iconName ?? 'foods'});
+        if (food) data.foods[data.foods.findIndex(row => row.id === food.id)] = draft; else data.foods.push(draft);
+        sheet.close();
+        sync(food ? 'Saved food updated' : 'Food added to library');
+      } else {
+        draft.source = 'Manual entry';
+        saveEntry(entry(draft,draft.amount,draft.unit,text('meal'),item?.id),item);
+      }
+    }
+  });
+  $('#undo').addEventListener('click',() => undoAction?.());
+  sheet.addEventListener('close',() => {
+    document.body.classList.remove('sheet-open');
+    if (opener?.isConnected) opener.focus({preventScroll:true});
+    else ($('[data-action="log"]', main) ?? main).focus({preventScroll:true});
+    opener = null;
+  });
+  window.addEventListener('hashchange',() => {
+    if (location.hash === '#content') { main.focus(); return; }
+    if (location.hash === '#today') selected = today();
+    if (sheet.open) sheet.close();
+    route();
+    main.focus({preventScroll:true});
+    window.scrollTo(0,0);
+  });
+  route();
+})();
+</script>
+</body>
+</html>
