@@ -17,9 +17,13 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The Next.js application lives in `web/`. Run `npm run lint`, `npm run typecheck`, or `npm run build` from the repo root.
+Open `http://localhost:3000`. The Next.js application lives in `web/`. Run `npm run lint`, `npm run typecheck`, `npm test`, or `npm run build` from the repo root.
+
+The tracker (Today, Diary, Foods, Settings) needs the local Supabase stack; follow [Local development](docs/local-development.md) for the Docker, environment and browser-test steps.
 
 ## Project docs
 
 - [Web MVP design](docs/superpowers/specs/2026-12-13-bitelog-web-design.md)
 - [Implementation plan](docs/superpowers/plans/2026-12-13-bitelog-web.md)
+- [Local development](docs/local-development.md)
+- [Phase 0 AI validation](docs/validation/phase-0-ai.md) · [Phase 1 core tracker validation](docs/validation/phase-1-core.md)

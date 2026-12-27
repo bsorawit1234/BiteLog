@@ -8,3 +8,7 @@ next-env.d.ts
 *.tsbuildinfo
 .env*
 !.env.example
+
+# Supabase local development artifacts
+supabase/.temp/
+supabase/.branches/

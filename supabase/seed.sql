@@ -1,0 +1,2 @@
+-- BiteLog local seed. Intentionally empty: personal data is created by the
+-- owner through the app, and database tests create disposable users.
